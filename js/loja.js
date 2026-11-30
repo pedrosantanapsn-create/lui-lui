@@ -76,6 +76,24 @@
     return null;
   }
 
+  /* ------------------------------------------------- estoque */
+
+  // Quantas unidades a cliente pode pôr na sacola. Peça sem estoque
+  // informado não tem controle: vale só o limite geral.
+  function limiteDaPeca(id) {
+    var p = pecaPorId(id);
+    if (!p || p.estoque === null || p.estoque === undefined) return MAX_POR_PECA;
+    return Math.max(0, Math.min(MAX_POR_PECA, p.estoque));
+  }
+
+  function esgotada(p) { return p.estoque === 0; }
+
+  function avisoDeEstoque(p) {
+    if (p.estoque === 0) return "Esgotada";
+    if (p.estoque === 1) return "Última unidade";
+    return "";
+  }
+
   /* ------------------------------------------------- sacola: contas */
 
   function itemDaSacola(id) {
@@ -158,19 +176,21 @@
 
   function mudarQuantidade(id, qtd) {
     var it = itemDaSacola(id);
+    qtd = Math.min(qtd, limiteDaPeca(id));
     if (qtd <= 0) {
       sacola = sacola.filter(function (x) { return x.id !== id; });
     } else if (it) {
-      it.qtd = Math.min(qtd, MAX_POR_PECA);
+      it.qtd = qtd;
     } else {
-      sacola.push({ id: id, qtd: Math.min(qtd, MAX_POR_PECA) });
+      sacola.push({ id: id, qtd: qtd });
     }
     guardar(CHAVE_SACOLA, sacola.length ? sacola : null);
     atualizarTudo();
   }
 
-  // Ao carregar: joga fora o que não está mais publicado. Preço e nome
-  // sempre vêm do banco, nunca do que ficou guardado no navegador.
+  // Ao carregar: joga fora o que não está mais publicado ou esgotou, e
+  // reduz a quantidade ao que a loja ainda tem. Preço e nome sempre vêm
+  // do banco, nunca do que ficou guardado no navegador.
   function reconciliarSacola() {
     var salva = ler(CHAVE_SACOLA);
     sacola = [];
@@ -178,7 +198,8 @@
       salva.forEach(function (it) {
         var q = parseInt(it && it.qtd, 10);
         if (it && pecaPorId(it.id) && q > 0 && !itemDaSacola(it.id)) {
-          sacola.push({ id: it.id, qtd: Math.min(q, MAX_POR_PECA) });
+          q = Math.min(q, limiteDaPeca(it.id));
+          if (q > 0) sacola.push({ id: it.id, qtd: q });
         }
       });
     }
@@ -198,6 +219,15 @@
     document.querySelectorAll(".adicionar[data-id]").forEach(function (b) {
       var dentro = !!itemDaSacola(b.dataset.id);
       var grande = b.classList.contains("peca-adicionar");
+      var peca = pecaPorId(b.dataset.id);
+      if (peca && esgotada(peca) && !dentro) {
+        b.disabled = true;
+        b.classList.remove("na-sacola");
+        b.textContent = "Esgotada";
+        b.setAttribute("aria-pressed", "false");
+        return;
+      }
+      b.disabled = false;
       b.classList.toggle("na-sacola", dentro);
       b.textContent = dentro ? (grande ? "Na sacola · ver sacola" : "Na sacola")
                              : (grande ? "Adicionar à sacola" : "Adicionar");
@@ -238,6 +268,10 @@
       var info = elemento("div", "sacola-info");
       info.appendChild(elemento("div", "sacola-nome", p.nome));
       info.appendChild(elemento("div", "sacola-preco", emReais(Number(p.preco) * it.qtd)));
+      if (p.estoque !== null && p.estoque !== undefined && it.qtd >= p.estoque) {
+        info.appendChild(elemento("div", "sacola-limite",
+          p.estoque === 1 ? "Última unidade" : "Só temos " + p.estoque + " unidades"));
+      }
 
       var qtd = elemento("div", "sacola-qtd");
       var menos = elemento("button", null, "−");
@@ -247,7 +281,7 @@
       var num = elemento("span", null, String(it.qtd));
       var mais = elemento("button", null, "+");
       mais.type = "button";
-      mais.disabled = it.qtd >= MAX_POR_PECA;
+      mais.disabled = it.qtd >= limiteDaPeca(it.id);
       mais.setAttribute("aria-label", "Aumentar quantidade de " + p.nome);
       mais.addEventListener("click", function () { mudarQuantidade(it.id, it.qtd + 1); });
       qtd.appendChild(menos); qtd.appendChild(num); qtd.appendChild(mais);
@@ -429,6 +463,11 @@
     img.alt = p.nome;
     img.loading = "lazy";
     moldura.appendChild(img);
+    var estoqueTxt = avisoDeEstoque(p);
+    if (estoqueTxt) {
+      moldura.appendChild(elemento("span", "tag tag-estoque" + (esgotada(p) ? " esgotada" : ""), estoqueTxt));
+    }
+    if (esgotada(p)) art.classList.add("pcard-esgotada");
     art.appendChild(moldura);
 
     var meta = elemento("div", "meta");
@@ -503,6 +542,10 @@
     el("pecaCat").textContent = ROTULOS[p.categoria] || p.categoria;
     el("pecaNome").textContent = p.nome;
     el("pecaPreco").textContent = emReais(p.preco);
+    var est = el("pecaEstoque");
+    est.textContent = avisoDeEstoque(p);
+    est.hidden = !est.textContent;
+    est.classList.toggle("esgotada", esgotada(p));
 
     var desc = el("pecaDescricao");
     desc.textContent = p.descricao || "";
@@ -702,7 +745,7 @@
     var sb = window.supabase.createClient(URL_BANCO, CHAVE);
 
     sb.from("produtos")
-      .select("id,nome,categoria,preco,foto_url,fotos_extras,descricao,destaque,ordem,criado_em")
+      .select("id,nome,categoria,preco,foto_url,fotos_extras,descricao,estoque,destaque,ordem,criado_em")
       .eq("publicado", true)
       .order("ordem", { ascending: true })
       .order("criado_em", { ascending: false })

@@ -129,6 +129,8 @@
   }
   .selo.escondido{background:#F0ECEE; color:var(--cinza)}
   .selo.destaque{background:#FAF2DC; color:var(--ouro-escuro)}
+  .selo.ultima{background:#FDE9D2; color:#8A4B00}
+  .selo.esgotada{background:#3a2a31; color:#fff}
   .vazio-lista{text-align:center; color:var(--cinza); padding:2.5rem 1rem; line-height:1.6}
 
   /* ---- frete ---- */
@@ -370,6 +372,12 @@
         <p class="dica">Outros ângulos, a peça no corpo, o detalhe do fecho. Aparecem só na página da peça; a foto principal continua sendo a da vitrine.</p>
       </div>
 
+      <div class="grupo">
+        <label for="estoque">Quantidade disponível <span class="opcional">(opcional)</span></label>
+        <input class="campo" type="number" id="estoque" min="0" step="1" inputmode="numeric" placeholder="Deixe em branco se não quiser controlar">
+        <p class="dica">Com 1, o site avisa “Última unidade” e a cliente só consegue pedir uma. Com 0, a peça aparece como “Esgotada”. Em branco, o site não limita.</p>
+      </div>
+
       <label class="marca"><input type="checkbox" id="publicado" checked> Aparecer no site</label>
       <label class="marca"><input type="checkbox" id="destaque"> Mostrar em “Mais vendidos”</label>
 
@@ -585,6 +593,8 @@
 
       if (!it.publicado) info.appendChild(selo("Escondida", "escondido"));
       if (it.destaque)   info.appendChild(selo("Mais vendidos", "destaque"));
+      if (it.estoque === 0) info.appendChild(selo("Esgotada", "esgotada"));
+      else if (it.estoque === 1) info.appendChild(selo("Última unidade", "ultima"));
 
       var nome = document.createElement("div");
       nome.className = "nome";
@@ -593,12 +603,20 @@
 
       var det = document.createElement("div");
       det.className = "det";
-      det.textContent = (ROTULOS[it.categoria] || it.categoria) + " · " + emReais(it.preco);
+      det.textContent = (ROTULOS[it.categoria] || it.categoria) + " · " + emReais(it.preco) +
+        (it.estoque === null || it.estoque === undefined ? "" :
+          " · " + (it.estoque === 1 ? "1 unidade" : it.estoque + " unidades"));
       info.appendChild(det);
 
       var acoes = document.createElement("div");
       acoes.className = "acoes";
       acoes.appendChild(botao("Editar", "vazio", function () { abrir(it); }));
+      // baixa rápida, só para quem controla a quantidade desta peça
+      if (it.estoque > 0) {
+        acoes.appendChild(botao("Vendi uma", "vazio", function () {
+          alterar(it, { estoque: it.estoque - 1 });
+        }));
+      }
       // o atalho mais usado: a peça acabou no estoque, some do site com um toque
       acoes.appendChild(botao(it.publicado ? "Esconder" : "Mostrar no site", "vazio", function () {
         alterar(it, { publicado: !it.publicado });
@@ -676,6 +694,10 @@
     }
     var semFoto = noSite.filter(function (i) { return !i.foto_url; }).length;
     if (semFoto) avisos.push([semFoto + (semFoto === 1 ? " peça no site está sem foto." : " peças no site estão sem foto."), false]);
+    var esgotadas = noSite.filter(function (i) { return i.estoque === 0; }).length;
+    if (esgotadas) avisos.push([esgotadas + (esgotadas === 1
+      ? " peça no site está esgotada. Ela aparece com o aviso “Esgotada”; se não vai repor, esconda."
+      : " peças no site estão esgotadas. Elas aparecem com o aviso “Esgotada”; as que não vai repor, esconda."), false]);
     var gratis = noSite.filter(function (i) { return Number(i.preco) === 0; }).length;
     if (gratis) avisos.push([gratis + (gratis === 1 ? " peça no site está com preço zero." : " peças no site estão com preço zero."), false]);
 
@@ -713,6 +735,7 @@
     el("categoria").value = item ? item.categoria : "brincos";
     el("preco").value     = item ? item.preco : "";
     el("ordem").value     = item ? item.ordem : 0;
+    el("estoque").value   = item && item.estoque !== null && item.estoque !== undefined ? item.estoque : "";
     el("publicado").checked = item ? (comoCopia ? true : item.publicado) : true;
     el("destaque").checked  = item && !comoCopia ? item.destaque : false;
     // sem src o navegador desenha a moldura vazia; com src="" ele mostra
@@ -822,6 +845,9 @@
 
     if (!nome)          return mostrar(el("avisoForm"), "Falta o nome da peça.");
     if (!(preco >= 0))  return mostrar(el("avisoForm"), "Falta o preço.");
+    var estoqueTxt = el("estoque").value.trim();
+    var estoque = estoqueTxt === "" ? null : parseInt(estoqueTxt, 10);
+    if (estoque !== null && !(estoque >= 0)) return mostrar(el("avisoForm"), "A quantidade disponível precisa ser 0 ou mais. Deixe em branco para não controlar.");
     if (!emEdicao && !fotoNova && !fotoHerdada) return mostrar(el("avisoForm"), "Escolha uma foto da peça.");
 
     var repetida = itens.some(function (i) {
@@ -844,6 +870,7 @@
       .then(function (url) {
         var dados = {
           descricao: descricao || null,
+          estoque: estoque,
           fotos_extras: extrasFinais,
           nome: nome,
           categoria: el("categoria").value,
