@@ -589,6 +589,7 @@
     if (estoqueTxt) {
       moldura.appendChild(elemento("span", "tag tag-estoque" + (esgotada(p) ? " esgotada" : ""), estoqueTxt));
     }
+    else if (novidades[p.id]) moldura.appendChild(elemento("span", "tag tag-novidade", "Novidade"));
     if (esgotada(p)) art.classList.add("pcard-esgotada");
     art.appendChild(moldura);
 
@@ -756,6 +757,16 @@
     return null;
   }
 
+  function cpfValido(c) {
+    if (!/^\d{11}$/.test(c) || /^(\d)\1{10}$/.test(c)) return false;
+    for (var t = 9; t < 11; t++) {
+      var soma = 0;
+      for (var i = 0; i < t; i++) soma += Number(c[i]) * (t + 1 - i);
+      if ((soma * 10) % 11 % 10 !== Number(c[t])) return false;
+    }
+    return true;
+  }
+
   function lerDadosDaCliente() {
     var nome = el("pedNome").value.trim();
     var tel = el("pedTelefone").value.replace(/\D/g, "");
@@ -773,6 +784,9 @@
       if (!rua) return erroPedido("Escreva a rua da entrega.", el("pedRua"));
       if (!num) return erroPedido("Escreva o número da casa ou do prédio.", el("pedNumero"));
       if (!bairro) return erroPedido("Escreva o bairro.", el("pedBairro"));
+      var cpf = el("pedCpf").value.replace(/\D/g, "");
+      if (!cpfValido(cpf)) return erroPedido("Confira o CPF: ele precisa ter 11 números válidos.", el("pedCpf"));
+      dados.cpf = cpf;
       envio = { modo: "entrega", cep: entrega.cep, cidade: entrega.cidade, uf: entrega.uf,
                 logradouro: rua, numero: num, complemento: comp, bairro: bairro };
       if (f.servico) envio.servico = f.servico;
@@ -813,6 +827,7 @@
 
     var itens = sacola.map(function (it) { return { id: it.id, qtd: it.qtd }; });
     var cliente = { nome: lido.dados.nome, telefone: lido.dados.telefone, observacao: lido.dados.observacao };
+    if (lido.dados.cpf) cliente.cpf = lido.dados.cpf;
     var registro;
     if (!banco) {
       registro = Promise.resolve({ error: true });
@@ -857,6 +872,11 @@
       this.value = n.length > 6 ? "(" + n.slice(0, 2) + ") " + n.slice(2, n.length - 4) + "-" + n.slice(-4)
                  : n.length > 2 ? "(" + n.slice(0, 2) + ") " + n.slice(2) : n;
     });
+    el("pedCpf").addEventListener("input", function () {
+      var n = this.value.replace(/\D/g, "").slice(0, 11);
+      this.value = n.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+                    .replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2");
+    });
     el("sacolaAbrir").addEventListener("click", abrirSacola);
     el("sacolaFechar").addEventListener("click", function () { d.close(); });
     el("sacolaContinuar").addEventListener("click", function () {
@@ -893,20 +913,93 @@
 
   /* ------------------------------------------------- desenhar vitrine */
 
-  function desenhar() {
+  var filtroAtual = { categoria: "todos", busca: "", ordem: "loja" };
+  var novidades = {};   // ids das peças cadastradas há pouco
+
+  // "Novidade" só faz sentido quando é exceção: se quase tudo for novo
+  // (catálogo recém-montado), a etiqueta não aparece em nenhuma.
+  function marcarNovidades() {
+    novidades = {};
+    var limite = Date.now() - 21 * 24 * 60 * 60 * 1000;
+    var novas = pecas.filter(function (p) { return p.criado_em && new Date(p.criado_em).getTime() > limite; });
+    if (novas.length && novas.length <= Math.max(1, Math.floor(pecas.length / 3))) {
+      novas.forEach(function (p) { novidades[p.id] = true; });
+    }
+  }
+
+  function pecasFiltradas() {
+    var termo = semAcento(filtroAtual.busca);
+    var lista = pecas.filter(function (p) {
+      if (filtroAtual.categoria !== "todos" && p.categoria !== filtroAtual.categoria) return false;
+      return !termo || semAcento(p.nome).indexOf(termo) !== -1;
+    });
+    if (filtroAtual.ordem === "menor") lista.sort(function (a, b) { return Number(a.preco) - Number(b.preco); });
+    if (filtroAtual.ordem === "maior") lista.sort(function (a, b) { return Number(b.preco) - Number(a.preco); });
+    if (filtroAtual.ordem === "novas") lista.sort(function (a, b) { return new Date(b.criado_em) - new Date(a.criado_em); });
+    return lista;
+  }
+
+  function desenharGrade() {
+    var lista = pecasFiltradas();
     grade.textContent = "";
-    pecas.forEach(function (p) { grade.appendChild(cartao(p)); });
+    lista.forEach(function (p) { grade.appendChild(cartao(p)); });
 
     // A grade é de 4 colunas. Com uma ou duas peças isso deixaria um vão
     // enorme à direita, como se o site estivesse quebrado; então a grade
-    // encolhe e centraliza enquanto o catálogo for pequeno.
-    if (pecas.length < 4) {
-      grade.style.gridTemplateColumns = "repeat(" + pecas.length + ", minmax(0, 300px))";
+    // encolhe e centraliza enquanto houver poucas peças.
+    if (lista.length && lista.length < 4) {
+      grade.style.gridTemplateColumns = "repeat(" + lista.length + ", minmax(0, 300px))";
       grade.style.justifyContent = "center";
     } else {
       grade.style.gridTemplateColumns = "";
       grade.style.justifyContent = "";
     }
+    if (aviso) aviso.hidden = lista.length > 0;
+    atualizarBotoes();
+  }
+
+  function escolherCategoria(c) {
+    filtroAtual.categoria = c;
+    if (filtros) {
+      filtros.querySelectorAll(".filtro").forEach(function (b) {
+        b.classList.toggle("ativo", b.dataset.categoria === c);
+      });
+    }
+    desenharGrade();
+  }
+
+  // Blocos da página inicial: um por categoria que tem peça, com a foto
+  // da primeira peça dela.
+  function desenharCategorias() {
+    var secao = el("categorias"), caixa = el("categoriasGrade");
+    if (!secao || !caixa) return;
+    caixa.textContent = "";
+    var quantas = 0;
+    Object.keys(ROTULOS).forEach(function (c) {
+      var doTipo = pecas.filter(function (p) { return p.categoria === c; });
+      if (!doTipo.length) return;
+      quantas++;
+      var a = elemento("a", "categoria-bloco");
+      a.href = "#catalogo";
+      var img = document.createElement("img");
+      img.src = doTipo[0].foto_url || "img/favicon.png";
+      img.alt = "";
+      img.loading = "lazy";
+      a.appendChild(img);
+      var legenda = elemento("span", "categoria-legenda");
+      legenda.appendChild(elemento("b", null, ROTULOS[c]));
+      legenda.appendChild(elemento("small", null, doTipo.length === 1 ? "1 peça" : doTipo.length + " peças"));
+      a.appendChild(legenda);
+      a.addEventListener("click", function () { escolherCategoria(c); });
+      caixa.appendChild(a);
+    });
+    secao.hidden = quantas < 2;
+  }
+
+  function desenhar() {
+    marcarNovidades();
+    desenharGrade();
+    desenharCategorias();
 
     // Só mostra o filtro de uma categoria que realmente tem peça. Assim
     // ninguém clica em "Anéis" e encontra a vitrine vazia.
@@ -920,6 +1013,9 @@
         b.hidden = c !== "todos" && !existentes[c];
       });
     }
+    // busca e ordenação só ajudam quando há bastante peça
+    var ferramentas = el("catalogoFerramentas");
+    if (ferramentas) ferramentas.hidden = pecas.length < 6;
 
     var destaques = pecas.filter(function (p) { return p.destaque; });
     if (vitrine) {
@@ -935,26 +1031,32 @@
     }
   }
 
-  /* ------------------------------------------------- filtro */
+  /* ------------------------------------------------- filtro, busca e ordem */
 
   function iniciarFiltros() {
-    if (!filtros) return;
-    filtros.addEventListener("click", function (ev) {
-      var botao = ev.target.closest(".filtro");
-      if (!botao) return;
-
-      var escolhida = botao.dataset.categoria;
-      filtros.querySelectorAll(".filtro").forEach(function (b) { b.classList.remove("ativo"); });
-      botao.classList.add("ativo");
-
-      var visiveis = 0;
-      grade.querySelectorAll(".pcard").forEach(function (card) {
-        var mostrar = escolhida === "todos" || card.dataset.categoria === escolhida;
-        card.hidden = !mostrar;
-        if (mostrar) visiveis++;
+    if (filtros) {
+      filtros.addEventListener("click", function (ev) {
+        var botao = ev.target.closest(".filtro");
+        if (botao) escolherCategoria(botao.dataset.categoria);
       });
-      if (aviso) aviso.hidden = visiveis > 0;
-    });
+    }
+    var busca = el("buscaCatalogo"), ordem = el("ordemCatalogo");
+    if (busca) busca.addEventListener("input", function () { filtroAtual.busca = busca.value; desenharGrade(); });
+    if (ordem) ordem.addEventListener("change", function () { filtroAtual.ordem = ordem.value; desenharGrade(); });
+  }
+
+  // Nota da loja no Google: os números ficam na configuração, para a loja
+  // atualizar pelo painel. Sem número cadastrado, o bloco não aparece.
+  function mostrarNotaGoogle(config) {
+    var bloco = el("notaGoogle");
+    if (!bloco) return;
+    var nota = config ? Number(config.google_nota) : 0;
+    if (!(nota >= 1)) { bloco.hidden = true; return; }
+    el("notaValor").textContent = nota.toFixed(1).replace(".", ",");
+    el("notaCheias").style.width = (nota / 5 * 100) + "%";
+    var n = config.google_avaliacoes;
+    el("notaQuantas").textContent = n ? " · " + n + (n === 1 ? " avaliação" : " avaliações") : "";
+    bloco.hidden = false;
   }
 
   /* ------------------------------------------------- carregar do banco */
@@ -1008,10 +1110,11 @@
   // funcionando e o pedido segue pelo WhatsApp sem o valor do frete.
   function carregarFrete(sb) {
     Promise.all([
-      sb.from("config_loja").select("frete_ativo,frete_gratis_acima,frete_modo").limit(1),
+      sb.from("config_loja").select("frete_ativo,frete_gratis_acima,frete_modo,google_nota,google_avaliacoes").limit(1),
       sb.from("frete_regras").select("rotulo,escopo,cidades,uf,valor,prazo,ordem").eq("ativo", true).order("ordem")
     ]).then(function (rs) {
       if (rs[0].error || rs[1].error) return;
+      mostrarNotaGoogle((rs[0].data || [])[0]);
       ativarFrete((rs[0].data || [])[0], rs[1].data);
     }).catch(function () { /* fica sem frete */ });
   }

@@ -128,6 +128,14 @@
       </div>
     </div>
 
+    <!-- ============================================ CATEGORIAS -->
+    <section class="section categorias wrap" data-aba="inicio" id="categorias" aria-labelledby="categorias-h" hidden>
+      <div class="section-head">
+        <h2 id="categorias-h">Encontre por <em>categoria</em></h2>
+      </div>
+      <div class="categorias-grade" id="categoriasGrade"></div>
+    </section>
+
     <!-- ============================================ CATÁLOGO -->
     <section class="section collection wrap" data-aba="catalogo" id="catalogo" aria-labelledby="catalogo-h">
       <div class="collection-top">
@@ -136,6 +144,16 @@
           <h2 id="catalogo-h">Escolha a sua <em>peça</em></h2>
           <p>Monte a sua sacola e envie o pedido pelo WhatsApp. A mensagem já vai com as peças e o total.</p>
         </div>
+      </div>
+
+      <div class="catalogo-ferramentas" id="catalogoFerramentas" hidden>
+        <input type="search" id="buscaCatalogo" placeholder="Procurar uma peça" aria-label="Procurar uma peça pelo nome">
+        <select id="ordemCatalogo" aria-label="Ordenar as peças">
+          <option value="loja">Ordem da loja</option>
+          <option value="novas">Novidades primeiro</option>
+          <option value="menor">Menor preço</option>
+          <option value="maior">Maior preço</option>
+        </select>
       </div>
 
       <div class="filtros" id="filtros" role="group" aria-label="Filtrar por categoria">
@@ -150,7 +168,7 @@
         <p class="carregando">Carregando as peças…</p>
       </div>
 
-      <p class="sem-resultado" id="semResultado" hidden>Nenhuma peça nesta categoria por enquanto.</p>
+      <p class="sem-resultado" id="semResultado" hidden>Nenhuma peça encontrada. Tente outra palavra ou outra categoria.</p>
     </section>
 
     <!-- ============================================ PÁGINA DE UMA PEÇA -->
@@ -289,6 +307,18 @@
       <p class="ver-catalogo"><a class="btn-v" href="#catalogo">Ver o catálogo completo</a></p>
     </section>
 
+    <!-- ============================================ NOTA NO GOOGLE -->
+    <section class="nota-google wrap" data-aba="inicio" id="notaGoogle" aria-label="Avaliação da loja no Google" hidden>
+      <div class="nota-caixa">
+        <div class="nota-estrelas" aria-hidden="true"><span class="nota-cheias" id="notaCheias">★★★★★</span>★★★★★</div>
+        <p class="nota-texto"><strong id="notaValor"></strong> de 5 no Google<span id="notaQuantas"></span></p>
+        <div class="nota-links">
+          <a href="https://www.google.com/maps/search/?api=1&query=Liu%20and%20Lui%20Bijoux&query_place_id=ChIJK74XPRKcyJQR2rh07i05Yv8" target="_blank" rel="noopener">Ler as avaliações</a>
+          <a href="https://search.google.com/local/writereview?placeid=ChIJK74XPRKcyJQR2rh07i05Yv8" target="_blank" rel="noopener">Deixar a minha</a>
+        </div>
+      </div>
+    </section>
+
     <!-- ============================================ CONTATO -->
     <section class="section contato wrap" data-aba="contato" id="contato" aria-labelledby="contato-h">
       <div class="contato-grid">
@@ -336,12 +366,32 @@
   <footer class="site-footer">
     <div class="wrap rodape-inner">
       <img class="rodape-logo" src="img/logo-liu-e-lui.svg" alt="Liu e Lui Semijoias">
-      <nav class="rodape-nav" aria-label="Rodapé">
-        <a href="#inicio">Início</a>
-        <a href="#catalogo">Catálogo</a>
-        <a href="#sobre">Sobre</a>
-        <a href="#contato">Contato</a>
-      </nav>
+
+      <div class="rodape-colunas">
+        <div>
+          <h3>A loja</h3>
+          <p>Tivoli Shopping<br>Av. Santa Bárbara, 777 — Vila Mollon IV<br>Santa Bárbara d'Oeste/SP</p>
+          <p>Segunda a sábado, das 10h às 22h<br>Domingo, das 14h às 20h</p>
+        </div>
+        <div>
+          <h3>Atendimento</h3>
+          <p>
+            <a href="https://wa.me/5519991703150" target="_blank" rel="noopener">WhatsApp (19) 99170-3150</a><br>
+            <a href="tel:+551934586102">Telefone (19) 3458-6102</a><br>
+            <a href="https://instagram.com/liuelui" target="_blank" rel="noopener">Instagram @liuelui</a>
+          </p>
+          <p>Pedidos pelo site, com pagamento combinado pelo WhatsApp.</p>
+        </div>
+        <div>
+          <h3>No site</h3>
+          <nav class="rodape-nav" aria-label="Rodapé">
+            <a href="#inicio">Início</a>
+            <a href="#catalogo">Catálogo</a>
+            <a href="#sobre">Sobre</a>
+            <a href="#contato">Contato</a>
+          </nav>
+        </div>
+      </div>
     </div>
   </footer>
 
@@ -394,6 +444,9 @@
           <label for="pedBairro">Bairro</label>
           <input type="text" id="pedBairro" maxlength="80">
           <p class="sacola-cidade" id="pedCidade"></p>
+          <label for="pedCpf">CPF de quem vai receber</label>
+          <input type="text" id="pedCpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">
+          <p class="sacola-dica">A transportadora exige o CPF na etiqueta de envio.</p>
         </div>
 
         <label for="pedObs">Observação</label>
@@ -401,7 +454,7 @@
 
         <details class="sacola-privacidade">
           <summary>Como usamos os seus dados</summary>
-          <p>Usamos o seu nome, WhatsApp e endereço apenas para atender este pedido: confirmar com você, combinar o pagamento e fazer a entrega. Os dados ficam guardados no sistema da loja, com acesso restrito à equipe, e o endereço é informado à transportadora quando há envio. Não usamos para propaganda nem repassamos a terceiros. Para corrigir ou apagar os seus dados, é só pedir pelo WhatsApp da loja (Lei nº 13.709/2018 — LGPD).</p>
+          <p>Usamos o seu nome, WhatsApp, endereço e, quando há envio, o seu CPF apenas para atender este pedido: confirmar com você, combinar o pagamento e fazer a entrega. Os dados ficam guardados no sistema da loja, com acesso restrito à equipe; o nome, o endereço, o telefone e o CPF são informados à transportadora para a emissão da etiqueta. Não usamos para propaganda nem repassamos a terceiros. Para corrigir ou apagar os seus dados, é só pedir pelo WhatsApp da loja (Lei nº 13.709/2018 — LGPD).</p>
         </details>
         <p class="sacola-erro" id="pedErro" role="alert"></p>
       </form>

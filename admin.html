@@ -375,6 +375,20 @@
         </div>
       </div>
       <p class="dica">Os Correios costumam exigir caixa de pelo menos 16 × 11 × 2 cm. Confira a regra atual com a transportadora.</p>
+
+      <h3>Remetente da etiqueta</h3>
+      <p class="explica" style="margin-top:0">Sai impresso na etiqueta como quem está enviando. O CEP é o de cima.</p>
+      <div class="grupo"><label for="remNome">Nome da loja ou do responsável</label><input class="campo" type="text" id="remNome" maxlength="80"></div>
+      <div class="grupo"><label for="remLogradouro">Rua ou avenida</label><input class="campo" type="text" id="remLogradouro" maxlength="120"></div>
+      <div class="dupla">
+        <div class="grupo"><label for="remNumero">Número</label><input class="campo" type="text" id="remNumero" maxlength="12"></div>
+        <div class="grupo"><label for="remComplemento">Complemento</label><input class="campo" type="text" id="remComplemento" maxlength="60" placeholder="Opcional"></div>
+      </div>
+      <div class="grupo"><label for="remBairro">Bairro</label><input class="campo" type="text" id="remBairro" maxlength="80"></div>
+      <div class="dupla">
+        <div class="grupo"><label for="remCidade">Cidade</label><input class="campo" type="text" id="remCidade" maxlength="80"></div>
+        <div class="grupo"><label for="remUf">Estado (sigla)</label><input class="campo" type="text" id="remUf" maxlength="2" placeholder="SP" style="text-transform:uppercase"></div>
+      </div>
       <button class="btn largo" id="btnSalvarEmbalagem" type="button">Salvar embalagem</button>
       <div class="aviso" id="avisoEmbalagem" role="status"></div>
     </div>
@@ -383,6 +397,17 @@
   <!-- ---------- CONTA ---------- -->
   <section data-painel="conta" hidden>
     <div class="secao-titulo"><h2>Conta</h2></div>
+
+    <div class="cartao bloco">
+      <h3>Nota da loja no Google</h3>
+      <p class="explica" style="margin-top:0">Aparece na página inicial do site, com o link para as avaliações. Copie os números da ficha da loja no Google e atualize de vez em quando. Em branco, o bloco some do site.</p>
+      <div class="dupla">
+        <div class="grupo"><label for="googleNota">Nota (de 1 a 5)</label><input class="campo" type="number" id="googleNota" min="1" max="5" step="0.1" inputmode="decimal" placeholder="4,8"></div>
+        <div class="grupo"><label for="googleQuantas">Quantidade de avaliações</label><input class="campo" type="number" id="googleQuantas" min="0" step="1" inputmode="numeric"></div>
+      </div>
+      <button class="btn" id="btnSalvarGoogle" type="button">Salvar nota</button>
+      <div class="aviso" id="avisoGoogle" role="status"></div>
+    </div>
 
     <div class="cartao bloco">
       <h3>Quem está usando</h3>
@@ -1079,6 +1104,8 @@
       config = (rs[0].data || [])[0] || {};
       el("freteAtivo").checked = !!config.frete_ativo;
       preencherEmbalagem();
+      el("googleNota").value = valorOuVazio(config.google_nota);
+      el("googleQuantas").value = valorOuVazio(config.google_avaliacoes);
       var marcados = String(config.sf_servicos || "1,2,17").split(",");
       document.querySelectorAll(".sf-servico").forEach(function (c) { c.checked = marcados.indexOf(c.value) !== -1; });
       el("freteAcrescimo").value = Number(config.frete_acrescimo) > 0 ? config.frete_acrescimo : "";
@@ -1202,6 +1229,10 @@
 
   // ======================================================== embalagem
 
+  var REMETENTE = [["remNome", "rem_nome"], ["remLogradouro", "rem_logradouro"], ["remNumero", "rem_numero"],
+                   ["remComplemento", "rem_complemento"], ["remBairro", "rem_bairro"], ["remCidade", "rem_cidade"],
+                   ["remUf", "rem_uf"]];
+
   function valorOuVazio(v) { return v === null || v === undefined ? "" : v; }
 
   function preencherEmbalagem() {
@@ -1211,6 +1242,7 @@
     el("cxAltura").value      = valorOuVazio(config.caixa_altura_cm);
     el("cxPeso").value        = valorOuVazio(config.caixa_peso_g);
     el("pesoPadrao").value    = valorOuVazio(config.peso_padrao_g);
+    REMETENTE.forEach(function (par) { el(par[0]).value = valorOuVazio(config[par[1]]); });
   }
 
   el("cepOrigem").addEventListener("input", function () {
@@ -1236,6 +1268,11 @@
       caixa_peso_g: numero("cxPeso", true),
       peso_padrao_g: numero("pesoPadrao", true)
     };
+    REMETENTE.forEach(function (par) {
+      var t = el(par[0]).value.trim();
+      dados[par[1]] = t ? (par[1] === "rem_uf" ? t.toUpperCase() : t) : null;
+    });
+    if (dados.rem_uf && !/^[A-Z]{2}$/.test(dados.rem_uf)) return mostrar(el("avisoEmbalagem"), "O estado é a sigla com duas letras, como SP.");
     var ruim = Object.keys(dados).some(function (k) { return typeof dados[k] === "number" && isNaN(dados[k]); });
     if (ruim) return mostrar(el("avisoEmbalagem"), "Confira os números: algum está negativo ou não é um número.");
     ["caixa_comprimento_cm", "caixa_largura_cm", "caixa_altura_cm", "peso_padrao_g"].forEach(function (k) {
@@ -1251,6 +1288,26 @@
         mostrar(el("avisoEmbalagem"), "Embalagem salva.", "ok");
       })
       .catch(function (e) { mostrar(el("avisoEmbalagem"), traduzErro(e)); })
+      .finally(function () { btn.disabled = false; });
+  });
+
+  el("btnSalvarGoogle").addEventListener("click", function () {
+    var btn = this;
+    var notaTxt = el("googleNota").value.trim().replace(",", ".");
+    var nota = notaTxt === "" ? null : Math.round(parseFloat(notaTxt) * 10) / 10;
+    var quantasTxt = el("googleQuantas").value.trim();
+    var quantas = quantasTxt === "" ? null : parseInt(quantasTxt, 10);
+    if (nota !== null && !(nota >= 1 && nota <= 5)) return mostrar(el("avisoGoogle"), "A nota vai de 1 a 5.");
+    if (quantas !== null && !(quantas >= 0)) return mostrar(el("avisoGoogle"), "A quantidade não pode ser negativa.");
+    var dados = { google_nota: nota, google_avaliacoes: quantas };
+    btn.disabled = true;
+    sb.from("config_loja").update(dados).eq("id", true)
+      .then(function (r) {
+        if (r.error) throw r.error;
+        config = Object.assign({}, config, dados);
+        mostrar(el("avisoGoogle"), "Nota salva.", "ok");
+      })
+      .catch(function (e) { mostrar(el("avisoGoogle"), traduzErro(e)); })
       .finally(function () { btn.disabled = false; });
   });
 
@@ -1295,6 +1352,35 @@
       .then(function () { return mudarPedido(ped, { status: "pago" }); })
       .then(function () { if (baixas.length) return carregar(); })
       .catch(function (e) { mostrar(el("avisoPedidos"), traduzErro(e)); });
+  }
+
+  // Todas as ações de etiqueta passam pelo servidor, que guarda a chave
+  // da SuperFrete. A janela de impressão é aberta antes da resposta para o
+  // navegador não bloquear como pop-up.
+  function acaoEtiqueta(btn, ped, acao) {
+    var janela = acao === "etiqueta_imprimir" ? window.open("", "_blank") : null;
+    btn.disabled = true;
+    mostrar(el("avisoPedidos"), "Falando com a SuperFrete…", "ok");
+    sb.functions.invoke("frete", { body: { acao: acao, pedido: ped.id } })
+      .then(function (r) {
+        var d = r.data;
+        if (r.error) {
+          // o servidor explica o motivo no corpo da resposta
+          return (r.error.context && r.error.context.json ? r.error.context.json() : Promise.resolve(null))
+            .then(function (j) { throw new Error((j && j.erro) || "Não consegui falar com o servidor."); },
+                  function () { throw new Error("Não consegui falar com o servidor."); });
+        }
+        if (d && d.erro) throw new Error(d.erro);
+        if (janela && d && d.url) janela.location = d.url; else if (janela) janela.close();
+        mostrar(el("avisoPedidos"), "");
+        return carregarPedidos();
+      })
+      .catch(function (e) {
+        if (janela) janela.close();
+        btn.disabled = false;
+        mostrar(el("avisoPedidos"), "Etiqueta: " + (e && e.message ? e.message : "algo deu errado."));
+        window.scrollTo(0, 0);
+      });
   }
 
   function apagarPedido(ped) {
@@ -1371,6 +1457,10 @@
       zap.textContent = "WhatsApp " + (tel.length === 11 ? "(" + tel.slice(0, 2) + ") " + tel.slice(2, 7) + "-" + tel.slice(7)
                                      : tel.length === 10 ? "(" + tel.slice(0, 2) + ") " + tel.slice(2, 6) + "-" + tel.slice(6) : tel);
       cli.appendChild(zap);
+      if (ped.cliente_cpf) {
+        var c = ped.cliente_cpf;
+        linhaTexto(cli, "CPF " + c.slice(0, 3) + "." + c.slice(3, 6) + "." + c.slice(6, 9) + "-" + c.slice(9));
+      }
       if (ped.observacao) linhaTexto(cli, "Obs.: " + ped.observacao);
       cx.appendChild(cli);
 
@@ -1403,6 +1493,34 @@
       if (ped.rastreio) linhaTexto(ent, "Rastreio: " + ped.rastreio);
       cx.appendChild(ent);
 
+      // etiqueta da SuperFrete: criar -> pagar -> imprimir
+      if (ped.entrega_modo === "entrega" && ped.frete_servico && (ped.status === "pago" || ped.status === "enviado")) {
+        var etq = blocoPedido("Etiqueta de envio");
+        var botoesEtq = document.createElement("div");
+        botoesEtq.className = "acoes";
+        var paga = ped.etiqueta_id && ped.etiqueta_status && ped.etiqueta_status !== "pending";
+        if (!ped.etiqueta_id) {
+          linhaTexto(etq, "Ainda não gerada.");
+          botoesEtq.appendChild(botao("Gerar etiqueta", "", function () { acaoEtiqueta(this, ped, "etiqueta_criar"); }));
+        } else if (!paga) {
+          linhaTexto(etq, "Criada na SuperFrete, aguardando pagamento" +
+            (ped.etiqueta_valor ? ": " + emReais(ped.etiqueta_valor) : "") + ".");
+          botoesEtq.appendChild(botao("Pagar com o saldo da SuperFrete", "", function () {
+            if (!confirm("Pagar a etiqueta do pedido nº " + ped.numero +
+                (ped.etiqueta_valor ? " (" + emReais(ped.etiqueta_valor) + ")" : "") +
+                " com o saldo da carteira da SuperFrete?")) return;
+            acaoEtiqueta(this, ped, "etiqueta_pagar");
+          }));
+          botoesEtq.appendChild(botao("Conferir situação", "vazio", function () { acaoEtiqueta(this, ped, "etiqueta_atualizar"); }));
+        } else {
+          linhaTexto(etq, "Paga. " + (ped.rastreio ? "Rastreio: " + ped.rastreio : "O código de rastreio aparece depois de alguns minutos."));
+          botoesEtq.appendChild(botao("Imprimir etiqueta", "", function () { acaoEtiqueta(this, ped, "etiqueta_imprimir"); }));
+          botoesEtq.appendChild(botao("Atualizar rastreio", "vazio", function () { acaoEtiqueta(this, ped, "etiqueta_atualizar"); }));
+        }
+        etq.appendChild(botoesEtq);
+        cx.appendChild(etq);
+      }
+
       if (ped.status === "pago" && ped.entrega_modo !== "retirada") {
         var rast = document.createElement("div");
         rast.className = "pedido-rastreio";
@@ -1410,6 +1528,7 @@
         campo.className = "campo";
         campo.type = "text"; campo.maxLength = 40;
         campo.placeholder = "Código de rastreio (opcional)";
+        if (ped.rastreio) campo.value = ped.rastreio;
         campo.setAttribute("aria-label", "Código de rastreio do pedido " + ped.numero);
         rast.appendChild(campo);
         rast.appendChild(botao("Marcar como enviado", "", function () {
