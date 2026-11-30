@@ -328,6 +328,27 @@
     <div class="cartao">
       <label class="marca"><input type="checkbox" id="freteAtivo"> Mostrar o cálculo de frete no site</label>
       <div class="grupo" style="margin-top:.9rem">
+        <label for="freteModo">Como o frete é calculado</label>
+        <select class="campo" id="freteModo">
+          <option value="regras">Pela tabela da loja (valores abaixo)</option>
+          <option value="superfrete">Pela SuperFrete (Correios, valor real pelo CEP e peso)</option>
+        </select>
+      </div>
+      <div id="blocoSuperfrete" hidden>
+        <p class="dica" style="margin-top:-.4rem">A cliente vê as opções com preço e prazo e escolhe uma. Precisa do bloco “Embalagem e origem” preenchido, mais abaixo. Da tabela da loja, só “Retirar na loja” continua valendo.</p>
+        <div class="grupo">
+          <label>Serviços oferecidos</label>
+          <label class="marca"><input type="checkbox" class="sf-servico" value="1"> PAC</label>
+          <label class="marca"><input type="checkbox" class="sf-servico" value="2"> SEDEX</label>
+          <label class="marca"><input type="checkbox" class="sf-servico" value="17"> Mini Envios</label>
+        </div>
+        <div class="grupo">
+          <label for="freteAcrescimo">Acréscimo por pedido (R$)</label>
+          <input class="campo" type="number" id="freteAcrescimo" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+          <p class="dica">Somado ao valor da transportadora, para cobrir caixa e embalagem. Deixe 0 para repassar o valor exato.</p>
+        </div>
+      </div>
+      <div class="grupo">
         <label for="freteGratis">Frete grátis em pedidos a partir de (R$)</label>
         <input class="campo" type="number" id="freteGratis" min="0" step="0.01" inputmode="decimal" placeholder="Deixe vazio para não oferecer">
       </div>
@@ -787,7 +808,7 @@
     if (gratis) avisos.push([gratis + (gratis === 1 ? " peça no site está com preço zero." : " peças no site estão com preço zero."), false]);
 
     avisos.push([config.frete_ativo
-      ? "O cálculo de frete está ligado no site."
+      ? (config.frete_modo === "superfrete" ? "O frete do site é calculado pela SuperFrete." : "O cálculo de frete está ligado no site.")
       : "O cálculo de frete está desligado. O pedido chega sem valor de frete.", !!config.frete_ativo]);
 
     if (avisos.length === 1 && noSite.length) avisos.unshift(["Catálogo em ordem: todas as categorias têm peça.", true]);
@@ -1063,6 +1084,11 @@
       config = (rs[0].data || [])[0] || {};
       el("freteAtivo").checked = !!config.frete_ativo;
       preencherEmbalagem();
+      el("freteModo").value = config.frete_modo === "superfrete" ? "superfrete" : "regras";
+      el("blocoSuperfrete").hidden = el("freteModo").value !== "superfrete";
+      var marcados = String(config.sf_servicos || "1,2,17").split(",");
+      document.querySelectorAll(".sf-servico").forEach(function (c) { c.checked = marcados.indexOf(c.value) !== -1; });
+      el("freteAcrescimo").value = Number(config.frete_acrescimo) > 0 ? config.frete_acrescimo : "";
       el("freteGratis").value = config.frete_gratis_acima === null || config.frete_gratis_acima === undefined ? "" : config.frete_gratis_acima;
       desenharRegras(rs[1].data || []);
       desenharResumo();
@@ -1154,7 +1180,17 @@
     });
     if (invalido) return mostrar(el("avisoFrete"), "Confira os valores: algum está vazio ou negativo.");
 
-    var novaConfig = { frete_ativo: el("freteAtivo").checked, frete_gratis_acima: gratisNum };
+    var servicos = Array.prototype.slice.call(document.querySelectorAll(".sf-servico:checked")).map(function (c) { return c.value; });
+    var acrescimo = parseFloat(el("freteAcrescimo").value.replace(",", ".")) || 0;
+    var modo = el("freteModo").value;
+    if (modo === "superfrete") {
+      if (!servicos.length) return mostrar(el("avisoFrete"), "Marque pelo menos um serviço da SuperFrete.");
+      if (acrescimo < 0) return mostrar(el("avisoFrete"), "O acréscimo não pode ser negativo.");
+      if (!config.cep_origem) return mostrar(el("avisoFrete"), "Antes, preencha e salve o CEP de origem no bloco “Embalagem e origem”, logo abaixo.");
+    }
+    var novaConfig = { frete_ativo: el("freteAtivo").checked, frete_gratis_acima: gratisNum,
+                       frete_modo: modo, frete_acrescimo: acrescimo };
+    if (servicos.length) novaConfig.sf_servicos = servicos.join(",");
     var configAntiga = config;
     trabalhos.push(sb.from("config_loja").update(novaConfig).eq("id", true));
 
@@ -1169,6 +1205,10 @@
       .finally(function () { btn.disabled = false; });
   });
 
+
+  el("freteModo").addEventListener("change", function () {
+    el("blocoSuperfrete").hidden = this.value !== "superfrete";
+  });
 
   // ======================================================== embalagem
 

@@ -41,6 +41,9 @@
   var entrega = null;   // { cep, cidade, uf, modo: "entrega" | "retirada" }
   var sacola  = [];     // [{ id, qtd }]
   var recadoCep = "";   // mensagem passageira da consulta de CEP
+  var modoFrete = "regras";   // "regras" (tabela da loja) ou "superfrete" (transportadora)
+  var cotacao = null;   // { chave, estado: "carregando" | "pronto" | "falhou", opcoes: [] }
+  var banco = null;     // cliente do banco, guardado ao carregar o catálogo
 
   /* ------------------------------------------------- utilidades */
 
@@ -143,6 +146,13 @@
       var ret = regraDeRetirada();
       return ret ? { valor: 0, retirada: true, regra: ret } : null;
     }
+    if (modoFrete === "superfrete") {
+      var op = opcaoEscolhida();
+      if (!op) return null;
+      var semCusto = gratisAcima !== null && subtotal() >= gratisAcima;
+      return { valor: semCusto ? 0 : op.valor, gratis: semCusto, servico: op.id, nome: op.nome,
+               regra: { rotulo: op.nome, prazo: op.prazo } };
+    }
     var regra = regraParaDestino(entrega.cidade, entrega.uf);
     if (!regra) return null;
     var gratis = gratisAcima !== null && subtotal() >= gratisAcima;
@@ -152,6 +162,44 @@
   // numero: número do pedido registrado no painel (ou null, se o registro
   // falhou). dados: o que a cliente preencheu, para a loja não precisar
   // perguntar de novo.
+  /* ------------------------------------------------- cotação na transportadora */
+
+  // A cotação depende do CEP e do que está na sacola (o peso muda o preço).
+  function chaveDaCotacao() {
+    return entrega.cep + "|" + sacola.map(function (it) { return it.id + "x" + it.qtd; }).sort().join(",");
+  }
+
+  function opcaoEscolhida() {
+    if (!cotacao || cotacao.estado !== "pronto" || !cotacao.opcoes.length) return null;
+    // com frete grátis quem paga é a loja: vale sempre a opção mais barata
+    if (gratisAcima !== null && sacola.length && subtotal() >= gratisAcima) return cotacao.opcoes[0];
+    for (var i = 0; i < cotacao.opcoes.length; i++) {
+      if (cotacao.opcoes[i].id === entrega.servico) return cotacao.opcoes[i];
+    }
+    return cotacao.opcoes[0];   // a mais barata
+  }
+
+  // Pede a cotação quando o CEP ou a sacola mudam. Quando a resposta chega,
+  // redesenha tudo; como a chave já é a mesma, não pede de novo.
+  function garantirCotacao() {
+    if (modoFrete !== "superfrete" || !freteLigado || !banco || !entrega || entrega.modo !== "entrega") return;
+    var chave = chaveDaCotacao();
+    if (cotacao && cotacao.chave === chave) return;
+    cotacao = { chave: chave, estado: "carregando", opcoes: [] };
+
+    var itens = sacola.map(function (it) { return { id: it.id, qtd: it.qtd }; });
+    Promise.resolve(banco.functions.invoke("frete", { body: { acao: "cotar", cep: entrega.cep, itens: itens } }))
+      .then(function (r) {
+        var lista = r && !r.error && r.data && Array.isArray(r.data.opcoes) ? r.data.opcoes : [];
+        return lista;
+      }, function () { return []; })
+      .then(function (lista) {
+        if (!cotacao || cotacao.chave !== chave) return;   // já mudou de CEP ou de sacola
+        cotacao = { chave: chave, estado: lista.length ? "pronto" : "falhou", opcoes: lista };
+        atualizarTudo();
+      });
+  }
+
   function mensagemDoPedido(numero, dados) {
     var linhas = [numero ? "Olá! Fiz o pedido nº " + numero + " pelo site:" : "Olá! Quero fazer este pedido:", ""];
     sacola.forEach(function (it) {
@@ -167,6 +215,7 @@
     } else if (f) {
       linhas.push("Subtotal: " + emReais(subtotal()));
       linhas.push("Entrega para " + entrega.cidade + "/" + entrega.uf + " (CEP " + entrega.cep + "): " +
+                  (f.nome ? f.nome + ", " : "") +
                   (f.valor === 0 ? "frete grátis" : "frete " + emReais(f.valor)));
       linhas.push("Total: " + emReais(subtotal() + f.valor));
     } else {
@@ -219,6 +268,7 @@
   /* ------------------------------------------------- telas */
 
   function atualizarTudo() {
+    garantirCotacao();
     atualizarBotoes();
     atualizarBarra();
     desenharSacola();
@@ -368,6 +418,12 @@
         return;
       }
 
+      if (modoFrete === "superfrete") {
+        mostrarOpcoesDeEnvio(saida);
+        if (ret) saida.appendChild(botaoTroca("Prefiro retirar na loja (grátis)", "retirada"));
+        return;
+      }
+
       var regra = regraParaDestino(entrega.cidade, entrega.uf);
       if (!regra) {
         saida.appendChild(document.createTextNode(
@@ -395,6 +451,47 @@
     document.querySelectorAll(".cep-campo").forEach(function (c) {
       if (entrega && document.activeElement !== c) c.value = entrega.cep;
     });
+  }
+
+  // Lista as opções da transportadora; a cliente toca na que preferir.
+  function mostrarOpcoesDeEnvio(saida) {
+    saida.appendChild(elemento("strong", null, "Entrega para " + entrega.cidade + "/" + entrega.uf));
+
+    if (!cotacao || cotacao.estado === "carregando") {
+      saida.appendChild(elemento("span", "frete-gratis", "Calculando o frete…"));
+      return;
+    }
+    if (cotacao.estado === "falhou") {
+      saida.appendChild(elemento("span", "frete-gratis",
+        "Não consegui calcular o frete agora. Envie o pedido que combinamos o valor pelo WhatsApp."));
+      return;
+    }
+
+    var gratisAgora = gratisAcima !== null && sacola.length > 0 && subtotal() >= gratisAcima;
+    var escolhida = opcaoEscolhida();
+    var lista = elemento("span", "frete-opcoes");
+    (gratisAgora ? [escolhida] : cotacao.opcoes).forEach(function (op) {
+      var b = elemento("button", "frete-opcao" + (op === escolhida ? " ativa" : ""));
+      b.type = "button";
+      b.setAttribute("aria-pressed", op === escolhida ? "true" : "false");
+      b.appendChild(elemento("b", null, op.nome));
+      b.appendChild(document.createTextNode(" " + (gratisAgora ? "grátis" : emReais(op.valor)) +
+                                            (op.prazo ? " · " + op.prazo : "")));
+      b.addEventListener("click", function () {
+        entrega.servico = op.id;
+        guardar(CHAVE_ENTREGA, entrega);
+        atualizarTudo();
+      });
+      lista.appendChild(b);
+    });
+    saida.appendChild(lista);
+
+    if (!sacola.length) {
+      saida.appendChild(elemento("span", "frete-gratis", "Valor estimado para uma peça. O frete certo aparece na sacola."));
+    } else if (gratisAcima !== null && !gratisAgora) {
+      saida.appendChild(elemento("span", "frete-gratis",
+        "Faltam " + emReais(gratisAcima - subtotal()) + " para o frete grátis"));
+    }
   }
 
   function botaoTroca(texto, modo) {
@@ -459,7 +556,8 @@
     regras = lista || [];
     gratisAcima = config && config.frete_gratis_acima !== null && config.frete_gratis_acima !== undefined
       ? Number(config.frete_gratis_acima) : null;
-    freteLigado = !!(config && config.frete_ativo) && regras.length > 0;
+    modoFrete = config && config.frete_modo === "superfrete" ? "superfrete" : "regras";
+    freteLigado = !!(config && config.frete_ativo) && (regras.length > 0 || modoFrete === "superfrete");
 
     if (blocoFrete) blocoFrete.hidden = !freteLigado;
 
@@ -652,8 +750,6 @@
 
   /* ------------------------------------------------- enviar o pedido */
 
-  var banco = null;   // cliente do banco, guardado ao carregar o catálogo
-
   function erroPedido(texto, campo) {
     el("pedErro").textContent = texto;
     if (campo) campo.focus();
@@ -679,6 +775,7 @@
       if (!bairro) return erroPedido("Escreva o bairro.", el("pedBairro"));
       envio = { modo: "entrega", cep: entrega.cep, cidade: entrega.cidade, uf: entrega.uf,
                 logradouro: rua, numero: num, complemento: comp, bairro: bairro };
+      if (f.servico) envio.servico = f.servico;
       dados.endereco = rua + ", " + num + (comp ? " (" + comp + ")" : "") + " — " + bairro + ", " +
                        entrega.cidade + "/" + entrega.uf + ", CEP " + entrega.cep;
     } else if (entrega && entrega.modo === "entrega") {
@@ -715,11 +812,17 @@
     botao.textContent = "Registrando…";
 
     var itens = sacola.map(function (it) { return { id: it.id, qtd: it.qtd }; });
-    var registro = banco
-      ? banco.rpc("criar_pedido", {
-          p_cliente: { nome: lido.dados.nome, telefone: lido.dados.telefone, observacao: lido.dados.observacao },
-          p_itens: itens, p_entrega: lido.envio })
-      : Promise.resolve({ error: true });
+    var cliente = { nome: lido.dados.nome, telefone: lido.dados.telefone, observacao: lido.dados.observacao };
+    var registro;
+    if (!banco) {
+      registro = Promise.resolve({ error: true });
+    } else if (lido.envio.servico) {
+      // frete da transportadora: o servidor confere o valor antes de gravar
+      registro = banco.functions.invoke("frete", {
+        body: { acao: "pedido", cliente: cliente, itens: itens, entrega: lido.envio } });
+    } else {
+      registro = banco.rpc("criar_pedido", { p_cliente: cliente, p_itens: itens, p_entrega: lido.envio });
+    }
 
     Promise.resolve(registro)
       .then(function (r) { return r && !r.error && r.data ? r.data.numero : null; }, function () { return null; })
@@ -905,7 +1008,7 @@
   // funcionando e o pedido segue pelo WhatsApp sem o valor do frete.
   function carregarFrete(sb) {
     Promise.all([
-      sb.from("config_loja").select("frete_ativo,frete_gratis_acima").limit(1),
+      sb.from("config_loja").select("frete_ativo,frete_gratis_acima,frete_modo").limit(1),
       sb.from("frete_regras").select("rotulo,escopo,cidades,uf,valor,prazo,ordem").eq("ativo", true).order("ordem")
     ]).then(function (rs) {
       if (rs[0].error || rs[1].error) return;
