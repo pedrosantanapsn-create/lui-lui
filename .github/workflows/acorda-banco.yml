@@ -1,37 +1,65 @@
 # Mantém o banco de dados da loja acordado.
 #
-# O plano gratuito da Supabase pausa o projeto depois de uma semana sem
-# nenhum acesso. Com o banco pausado, o catálogo do site não carrega.
-# Este robô faz uma leitura simples todo dia, o que conta como acesso.
+# O plano gratuito da Supabase pausa o projeto quando ele não recebe uso
+# suficiente durante uma semana. Com o banco pausado, o catálogo do site
+# não carrega e o painel não deixa entrar.
 #
-# Se a leitura falhar, o GitHub marca a execução como erro e avisa por
-# e-mail o dono do repositório: é o sinal de que o banco precisa de atenção.
+# A primeira versão deste robô fazia UMA leitura por dia. Não bastou: o
+# banco foi pausado em 30/11/2026 mesmo com o robô rodando todos os dias.
+# A Supabase pede "algumas requisições por dia". Por isso agora ele roda
+# quatro vezes ao dia e, em cada vez, faz o que um visitante faria (lê as
+# peças, a configuração e o frete) e grava um registro de que passou.
 #
-# A chave abaixo é a chave pública do site (a mesma que está no js/loja.js).
-# Ela só permite ler as peças publicadas.
+# Se algo falhar, o GitHub marca a execução como erro e avisa por e-mail
+# o dono do repositório: é o sinal de que o banco precisa de atenção.
+#
+# A chave abaixo é a chave pública do site (a mesma do js/loja.js). Ela só
+# permite ler o que o site mostra e chamar a função de registro.
 
 name: Acorda o banco
 
 on:
   schedule:
-    - cron: "17 9 * * *"   # todo dia às 06h17 de Brasília
-  workflow_dispatch:        # permite rodar na mão, pela aba Actions
+    - cron: "17 3,9,15,21 * * *"   # 00h17, 06h17, 12h17 e 18h17 de Brasília
+  workflow_dispatch:                # permite rodar na mão, pela aba Actions
 
 permissions: {}
 
+env:
+  BANCO: https://usgguljynvqorgzmaokh.supabase.co/rest/v1
+  CHAVE: sb_publishable_iX1zDJp44BpBbcFseJxztQ_KX8HWhU5
+
 jobs:
-  leitura:
+  uso:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
-      - name: Lê uma peça do catálogo
+      - name: Usa o banco como um visitante usaria
         run: |
-          codigo=$(curl -sS -o resposta.json -w "%{http_code}" --max-time 30 \
-            "https://usgguljynvqorgzmaokh.supabase.co/rest/v1/produtos?select=id&limit=1" \
-            -H "apikey: sb_publishable_iX1zDJp44BpBbcFseJxztQ_KX8HWhU5")
-          echo "Resposta do banco: $codigo"
-          if [ "$codigo" != "200" ]; then
-            echo "::error::O banco não respondeu como esperado (código $codigo). Verifique se o projeto está pausado em supabase.com."
-            cat resposta.json || true
+          falhou=0
+          pedir() {   # pedir <nome> <método> <caminho>
+            if [ "$2" = "POST" ]; then
+              codigo=$(curl -sS -o resposta.json -w "%{http_code}" --max-time 30 \
+                -X POST "$BANCO/$3" -H "apikey: $CHAVE" \
+                -H "Content-Type: application/json" -d '{}')
+            else
+              codigo=$(curl -sS -o resposta.json -w "%{http_code}" --max-time 30 \
+                "$BANCO/$3" -H "apikey: $CHAVE")
+            fi
+            echo "$1: $codigo"
+            case "$codigo" in
+              2*) ;;
+              *) falhou=1; cat resposta.json || true; echo ;;
+            esac
+          }
+          for volta in 1 2 3; do
+            pedir "peças"        GET  "produtos?select=id,nome,preco&publicado=eq.true&limit=50"
+            pedir "configuração" GET  "config_loja?select=frete_ativo&limit=1"
+            pedir "frete"        GET  "frete_regras?select=rotulo&ativo=eq.true"
+            pedir "registro"     POST "rpc/registrar_batimento"
+            sleep 5
+          done
+          if [ "$falhou" = "1" ]; then
+            echo "::error::O banco não respondeu como esperado. Verifique se o projeto está pausado em supabase.com."
             exit 1
           fi
