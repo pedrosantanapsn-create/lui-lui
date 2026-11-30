@@ -604,3 +604,15 @@ button.sacola-enviar:disabled { opacity: .7; cursor: default; }
 .frete-opcao b { color: var(--ink); font-weight: 600; }
 .frete-opcao:hover { border-color: var(--gold); }
 .frete-opcao.ativa { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); background: #FFFBF0; }
+
+/* convite para avaliar a loja no Google, na aba Contato */
+.avaliar { margin-top: 2rem; padding-top: 1.4rem; border-top: 1px solid var(--hair); max-width: 34rem; }
+.avaliar p { margin: 0 0 .8rem; font-size: .98rem; }
+.avaliar-link {
+  display: inline-flex; align-items: center; gap: .5rem; padding: .7rem 1.3rem; border-radius: 999px;
+  border: 1px solid var(--gold); color: var(--gold-deep); text-decoration: none;
+  font: 500 .92rem/1.2 var(--sans);
+}
+.avaliar-link span { color: var(--gold); font-size: 1.05rem; }
+.avaliar-link:hover { background: var(--gold); color: #fff; }
+.avaliar-link:hover span { color: #fff; }

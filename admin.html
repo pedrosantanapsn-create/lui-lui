@@ -323,24 +323,19 @@
   <!-- ---------- FRETE ---------- -->
   <section data-painel="frete" hidden>
     <div class="secao-titulo"><h2>Frete</h2></div>
-    <p class="explica">A cliente informa o CEP e o site aplica uma destas opções. Vale um frete por pedido, não por peça.</p>
+    <p class="explica">A cliente informa o CEP na sacola e escolhe entre as opções da SuperFrete, com o valor real para o peso do pedido.</p>
 
     <div class="cartao">
       <label class="marca"><input type="checkbox" id="freteAtivo"> Mostrar o cálculo de frete no site</label>
-      <div class="grupo" style="margin-top:.9rem">
-        <label for="freteModo">Como o frete é calculado</label>
-        <select class="campo" id="freteModo">
-          <option value="regras">Pela tabela da loja (valores abaixo)</option>
-          <option value="superfrete">Pela SuperFrete (Correios, valor real pelo CEP e peso)</option>
-        </select>
-      </div>
-      <div id="blocoSuperfrete" hidden>
-        <p class="dica" style="margin-top:-.4rem">A cliente vê as opções com preço e prazo e escolhe uma. Precisa do bloco “Embalagem e origem” preenchido, mais abaixo. Da tabela da loja, só “Retirar na loja” continua valendo.</p>
+      <div id="blocoSuperfrete" style="margin-top:.9rem">
         <div class="grupo">
           <label>Serviços oferecidos</label>
-          <label class="marca"><input type="checkbox" class="sf-servico" value="1"> PAC</label>
-          <label class="marca"><input type="checkbox" class="sf-servico" value="2"> SEDEX</label>
-          <label class="marca"><input type="checkbox" class="sf-servico" value="17"> Mini Envios</label>
+          <label class="marca"><input type="checkbox" class="sf-servico" value="1"> PAC (Correios)</label>
+          <label class="marca"><input type="checkbox" class="sf-servico" value="2"> SEDEX (Correios)</label>
+          <label class="marca"><input type="checkbox" class="sf-servico" value="17"> Mini Envios (Correios)</label>
+          <label class="marca"><input type="checkbox" class="sf-servico" value="3"> Jadlog</label>
+          <label class="marca"><input type="checkbox" class="sf-servico" value="31"> Loggi</label>
+          <p class="dica">Só aparecem para a cliente os serviços que atendem o CEP dela e a caixa da loja. Mini Envios exige pacote baixo e leve. Jadlog e Loggi precisam de um ponto de postagem escolhido na sua conta da SuperFrete.</p>
         </div>
         <div class="grupo">
           <label for="freteAcrescimo">Acréscimo por pedido (R$)</label>
@@ -1084,13 +1079,12 @@
       config = (rs[0].data || [])[0] || {};
       el("freteAtivo").checked = !!config.frete_ativo;
       preencherEmbalagem();
-      el("freteModo").value = config.frete_modo === "superfrete" ? "superfrete" : "regras";
-      el("blocoSuperfrete").hidden = el("freteModo").value !== "superfrete";
       var marcados = String(config.sf_servicos || "1,2,17").split(",");
       document.querySelectorAll(".sf-servico").forEach(function (c) { c.checked = marcados.indexOf(c.value) !== -1; });
       el("freteAcrescimo").value = Number(config.frete_acrescimo) > 0 ? config.frete_acrescimo : "";
       el("freteGratis").value = config.frete_gratis_acima === null || config.frete_gratis_acima === undefined ? "" : config.frete_gratis_acima;
-      desenharRegras(rs[1].data || []);
+      // da tabela antiga da loja, só a retirada continua valendo
+      desenharRegras((rs[1].data || []).filter(function (r) { return r.escopo === "retirada"; }));
       desenharResumo();
     }).catch(function (e) { mostrar(el("avisoFrete"), traduzErro(e)); });
   }
@@ -1182,8 +1176,8 @@
 
     var servicos = Array.prototype.slice.call(document.querySelectorAll(".sf-servico:checked")).map(function (c) { return c.value; });
     var acrescimo = parseFloat(el("freteAcrescimo").value.replace(",", ".")) || 0;
-    var modo = el("freteModo").value;
-    if (modo === "superfrete") {
+    var modo = "superfrete";
+    if (el("freteAtivo").checked) {
       if (!servicos.length) return mostrar(el("avisoFrete"), "Marque pelo menos um serviço da SuperFrete.");
       if (acrescimo < 0) return mostrar(el("avisoFrete"), "O acréscimo não pode ser negativo.");
       if (!config.cep_origem) return mostrar(el("avisoFrete"), "Antes, preencha e salve o CEP de origem no bloco “Embalagem e origem”, logo abaixo.");
@@ -1205,10 +1199,6 @@
       .finally(function () { btn.disabled = false; });
   });
 
-
-  el("freteModo").addEventListener("change", function () {
-    el("blocoSuperfrete").hidden = this.value !== "superfrete";
-  });
 
   // ======================================================== embalagem
 
