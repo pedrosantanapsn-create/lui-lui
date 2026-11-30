@@ -129,6 +129,27 @@
   }
   .selo.escondido{background:#F0ECEE; color:var(--cinza)}
   .selo.destaque{background:#FAF2DC; color:var(--ouro-escuro)}
+  .tripla{display:grid; grid-template-columns:repeat(3,1fr); gap:.7rem}
+  .conta-novos{display:inline-block; margin-left:.35rem; min-width:1.25rem; padding:.1rem .35rem; border-radius:999px;
+    background:var(--ouro, #B8921F); color:#fff; font-size:.72rem; font-weight:600; line-height:1.2; text-align:center}
+  .conta-novos[hidden]{display:none}
+  .pedido{background:#fff; border:1px solid var(--linha); border-radius:var(--raio); padding:.9rem 1rem; margin-bottom:.8rem}
+  .pedido.encerrado{background:#FAF7F8}
+  .pedido-topo{display:flex; flex-wrap:wrap; justify-content:space-between; gap:.3rem .8rem; align-items:baseline}
+  .pedido-topo b{font-size:1.05rem}
+  .pedido-quando{font-size:.84rem; color:var(--cinza)}
+  .pedido-bloco{margin-top:.6rem; font-size:.93rem; line-height:1.5}
+  .pedido-bloco small{display:block; font-size:.7rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--cinza)}
+  .pedido-itens{list-style:none; margin:0; padding:0}
+  .pedido-total{font-weight:600}
+  .pedido-rastreio{display:flex; gap:.4rem; margin-top:.6rem}
+  .pedido-rastreio input{flex:1; min-width:0}
+  .pedido .acoes{display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.7rem}
+  .selo.st-novo{background:#FDE9D2; color:#8A4B00}
+  .selo.st-pago{background:#DDF3E4; color:#14622F}
+  .selo.st-enviado{background:#DCEBFA; color:#134A7C}
+  .selo.st-entregue{background:#F0ECEE; color:var(--cinza)}
+  .selo.st-cancelado{background:#3a2a31; color:#fff}
   .selo.ultima{background:#FDE9D2; color:#8A4B00}
   .selo.esgotada{background:#3a2a31; color:#fff}
   .vazio-lista{text-align:center; color:var(--cinza); padding:2.5rem 1rem; line-height:1.6}
@@ -211,6 +232,7 @@
   <nav class="abas" role="tablist" aria-label="Partes do painel">
     <button class="aba" role="tab" data-aba="inicio"  aria-selected="true">Início</button>
     <button class="aba" role="tab" data-aba="pecas"   aria-selected="false">Peças</button>
+    <button class="aba" role="tab" data-aba="pedidos" aria-selected="false">Pedidos<span class="conta-novos" id="nNovosAba" hidden></span></button>
     <button class="aba" role="tab" data-aba="frete"   aria-selected="false">Frete</button>
     <button class="aba" role="tab" data-aba="conta"   aria-selected="false">Conta</button>
   </nav>
@@ -274,6 +296,30 @@
     <div id="lista"></div>
   </section>
 
+  <!-- ---------- PEDIDOS ---------- -->
+  <section data-painel="pedidos" hidden>
+    <div class="secao-titulo">
+      <h2>Pedidos</h2>
+      <button class="btn vazio" id="btnAtualizarPedidos" type="button">Atualizar</button>
+    </div>
+    <p class="explica">Pedidos enviados pelo site. O pagamento é combinado no WhatsApp; marque como pago quando receber.</p>
+
+    <div class="filtros-lista">
+      <select class="campo" id="filtroPedidos" aria-label="Situação do pedido">
+        <option value="abertos">Em andamento</option>
+        <option value="novo">Novos</option>
+        <option value="pago">Pagos</option>
+        <option value="enviado">Enviados</option>
+        <option value="entregue">Entregues</option>
+        <option value="cancelado">Cancelados</option>
+        <option value="">Todos</option>
+      </select>
+    </div>
+    <p class="contagem" id="contagemPedidos"></p>
+    <div class="aviso" id="avisoPedidos" role="status"></div>
+    <div id="listaPedidos"></div>
+  </section>
+
   <!-- ---------- FRETE ---------- -->
   <section data-painel="frete" hidden>
     <div class="secao-titulo"><h2>Frete</h2></div>
@@ -288,6 +334,33 @@
       <div id="regras"></div>
       <button class="btn largo" id="btnSalvarFrete" type="button">Salvar frete</button>
       <div class="aviso" id="avisoFrete" role="status"></div>
+    </div>
+
+    <div class="cartao" style="margin-top:1rem">
+      <h3 style="margin-top:0">Embalagem e origem</h3>
+      <p class="explica" style="margin-top:0">Usado para somar o peso de cada pedido e, quando a transportadora for conectada, cotar o frete e gerar a etiqueta.</p>
+      <div class="grupo">
+        <label for="cepOrigem">CEP de onde as peças saem</label>
+        <input class="campo" type="text" id="cepOrigem" inputmode="numeric" maxlength="9" placeholder="00000-000">
+      </div>
+      <div class="tripla">
+        <div class="grupo"><label for="cxComprimento">Comprimento (cm)</label><input class="campo" type="number" id="cxComprimento" min="0" step="0.5" inputmode="decimal"></div>
+        <div class="grupo"><label for="cxLargura">Largura (cm)</label><input class="campo" type="number" id="cxLargura" min="0" step="0.5" inputmode="decimal"></div>
+        <div class="grupo"><label for="cxAltura">Altura (cm)</label><input class="campo" type="number" id="cxAltura" min="0" step="0.5" inputmode="decimal"></div>
+      </div>
+      <div class="dupla">
+        <div class="grupo">
+          <label for="cxPeso">Peso da caixa vazia (g)</label>
+          <input class="campo" type="number" id="cxPeso" min="0" step="1" inputmode="numeric">
+        </div>
+        <div class="grupo">
+          <label for="pesoPadrao">Peso de uma peça sem peso informado (g)</label>
+          <input class="campo" type="number" id="pesoPadrao" min="1" step="1" inputmode="numeric" placeholder="Ex.: 30">
+        </div>
+      </div>
+      <p class="dica">Os Correios costumam exigir caixa de pelo menos 16 × 11 × 2 cm. Confira a regra atual com a transportadora.</p>
+      <button class="btn largo" id="btnSalvarEmbalagem" type="button">Salvar embalagem</button>
+      <div class="aviso" id="avisoEmbalagem" role="status"></div>
     </div>
   </section>
 
@@ -370,6 +443,12 @@
         <div class="extras" id="extras"></div>
         <input class="campo" type="file" id="arquivosExtras" accept="image/*" multiple>
         <p class="dica">Outros ângulos, a peça no corpo, o detalhe do fecho. Aparecem só na página da peça; a foto principal continua sendo a da vitrine.</p>
+      </div>
+
+      <div class="grupo">
+        <label for="pesoG">Peso da peça em gramas <span class="opcional">(opcional)</span></label>
+        <input class="campo" type="number" id="pesoG" min="1" max="30000" step="1" inputmode="numeric" placeholder="Ex.: 25">
+        <p class="dica">Serve para calcular o frete. Em branco, vale o peso padrão definido na aba Frete.</p>
       </div>
 
       <div class="grupo">
@@ -475,6 +554,7 @@
       el("conta").textContent = "Conectada como " + quem;
       carregar();
       carregarFrete();
+      carregarPedidos();
     }
     usuarioAtual = quem;
   }
@@ -679,6 +759,11 @@
 
     // lista do que merece atenção
     var avisos = [];
+    var pedidosNovos = (pedidos || []).filter(function (p) { return p.status === "novo"; }).length;
+    if (pedidosNovos) {
+      avisos.push([pedidosNovos + (pedidosNovos === 1 ? " pedido novo esperando" : " pedidos novos esperando") +
+                   " na aba Pedidos.", false]);
+    }
     if (!noSite.length) {
       avisos.push(["O catálogo está vazio. O site mostra um recado pedindo para a cliente chamar no WhatsApp.", false]);
     }
@@ -735,6 +820,7 @@
     el("categoria").value = item ? item.categoria : "brincos";
     el("preco").value     = item ? item.preco : "";
     el("ordem").value     = item ? item.ordem : 0;
+    el("pesoG").value     = item && item.peso_g ? item.peso_g : "";
     el("estoque").value   = item && item.estoque !== null && item.estoque !== undefined ? item.estoque : "";
     el("publicado").checked = item ? (comoCopia ? true : item.publicado) : true;
     el("destaque").checked  = item && !comoCopia ? item.destaque : false;
@@ -871,6 +957,7 @@
         var dados = {
           descricao: descricao || null,
           estoque: estoque,
+          peso_g: parseInt(el("pesoG").value, 10) > 0 ? parseInt(el("pesoG").value, 10) : null,
           fotos_extras: extrasFinais,
           nome: nome,
           categoria: el("categoria").value,
@@ -975,6 +1062,7 @@
       if (rs[1].error) throw rs[1].error;
       config = (rs[0].data || [])[0] || {};
       el("freteAtivo").checked = !!config.frete_ativo;
+      preencherEmbalagem();
       el("freteGratis").value = config.frete_gratis_acima === null || config.frete_gratis_acima === undefined ? "" : config.frete_gratis_acima;
       desenharRegras(rs[1].data || []);
       desenharResumo();
@@ -1067,18 +1155,262 @@
     if (invalido) return mostrar(el("avisoFrete"), "Confira os valores: algum está vazio ou negativo.");
 
     var novaConfig = { frete_ativo: el("freteAtivo").checked, frete_gratis_acima: gratisNum };
+    var configAntiga = config;
     trabalhos.push(sb.from("config_loja").update(novaConfig).eq("id", true));
 
     btn.disabled = true;
     mostrar(el("avisoFrete"), "Salvando…", "ok");
     Promise.all(trabalhos).then(function (rs) {
       rs.forEach(function (r) { if (r.error) throw r.error; });
-      config = novaConfig;
+      config = Object.assign({}, configAntiga, novaConfig);
       desenharResumo();
       mostrar(el("avisoFrete"), "Frete salvo. O site já está usando os valores novos.", "ok");
     }).catch(function (e) { mostrar(el("avisoFrete"), traduzErro(e)); })
       .finally(function () { btn.disabled = false; });
   });
+
+
+  // ======================================================== embalagem
+
+  function valorOuVazio(v) { return v === null || v === undefined ? "" : v; }
+
+  function preencherEmbalagem() {
+    el("cepOrigem").value     = valorOuVazio(config.cep_origem);
+    el("cxComprimento").value = valorOuVazio(config.caixa_comprimento_cm);
+    el("cxLargura").value     = valorOuVazio(config.caixa_largura_cm);
+    el("cxAltura").value      = valorOuVazio(config.caixa_altura_cm);
+    el("cxPeso").value        = valorOuVazio(config.caixa_peso_g);
+    el("pesoPadrao").value    = valorOuVazio(config.peso_padrao_g);
+  }
+
+  el("cepOrigem").addEventListener("input", function () {
+    var d = this.value.replace(/\D/g, "").slice(0, 8);
+    this.value = d.length > 5 ? d.slice(0, 5) + "-" + d.slice(5) : d;
+  });
+
+  el("btnSalvarEmbalagem").addEventListener("click", function () {
+    var btn = this;
+    function numero(id, inteiro) {
+      var t = el(id).value.trim();
+      if (t === "") return null;
+      var n = inteiro ? parseInt(t, 10) : parseFloat(t.replace(",", "."));
+      return n >= 0 ? n : NaN;
+    }
+    var cep = el("cepOrigem").value.trim();
+    if (cep && !/^\d{5}-\d{3}$/.test(cep)) return mostrar(el("avisoEmbalagem"), "O CEP precisa ter 8 números.");
+    var dados = {
+      cep_origem: cep || null,
+      caixa_comprimento_cm: numero("cxComprimento"),
+      caixa_largura_cm: numero("cxLargura"),
+      caixa_altura_cm: numero("cxAltura"),
+      caixa_peso_g: numero("cxPeso", true),
+      peso_padrao_g: numero("pesoPadrao", true)
+    };
+    var ruim = Object.keys(dados).some(function (k) { return typeof dados[k] === "number" && isNaN(dados[k]); });
+    if (ruim) return mostrar(el("avisoEmbalagem"), "Confira os números: algum está negativo ou não é um número.");
+    ["caixa_comprimento_cm", "caixa_largura_cm", "caixa_altura_cm", "peso_padrao_g"].forEach(function (k) {
+      if (dados[k] === 0) dados[k] = null;
+    });
+
+    btn.disabled = true;
+    mostrar(el("avisoEmbalagem"), "Salvando…", "ok");
+    sb.from("config_loja").update(dados).eq("id", true)
+      .then(function (r) {
+        if (r.error) throw r.error;
+        config = Object.assign({}, config, dados);
+        mostrar(el("avisoEmbalagem"), "Embalagem salva.", "ok");
+      })
+      .catch(function (e) { mostrar(el("avisoEmbalagem"), traduzErro(e)); })
+      .finally(function () { btn.disabled = false; });
+  });
+
+  // ======================================================== pedidos
+
+  var pedidos = [];
+  var SITUACAO = { novo: "Novo", pago: "Pago", enviado: "Enviado", entregue: "Entregue", cancelado: "Cancelado" };
+
+  el("btnAtualizarPedidos").addEventListener("click", carregarPedidos);
+  el("filtroPedidos").addEventListener("change", desenharPedidos);
+
+  function carregarPedidos() {
+    return sb.from("pedidos").select("*").order("criado_em", { ascending: false }).limit(300)
+      .then(function (r) {
+        if (r.error) throw r.error;
+        pedidos = r.data || [];
+        mostrar(el("avisoPedidos"), "");
+        desenharPedidos();
+        desenharResumo();
+      })
+      .catch(function (e) { mostrar(el("avisoPedidos"), traduzErro(e)); });
+  }
+
+  function mudarPedido(ped, dados) {
+    return sb.from("pedidos").update(dados).eq("id", ped.id)
+      .then(function (r) {
+        if (r.error) throw r.error;
+        return carregarPedidos();
+      })
+      .catch(function (e) { mostrar(el("avisoPedidos"), traduzErro(e)); });
+  }
+
+  // Ao marcar como pago, baixa a quantidade das peças que têm controle.
+  function marcarPago(ped) {
+    var baixas = (ped.itens || []).map(function (it) {
+      var peca = itens.filter(function (p) { return p.id === it.id; })[0];
+      if (!peca || peca.estoque === null || peca.estoque === undefined) return null;
+      return sb.from("produtos").update({ estoque: Math.max(0, peca.estoque - it.qtd) }).eq("id", peca.id);
+    }).filter(Boolean);
+    Promise.all(baixas)
+      .then(function (rs) { rs.forEach(function (r) { if (r.error) throw r.error; }); })
+      .then(function () { return mudarPedido(ped, { status: "pago" }); })
+      .then(function () { if (baixas.length) return carregar(); })
+      .catch(function (e) { mostrar(el("avisoPedidos"), traduzErro(e)); });
+  }
+
+  function apagarPedido(ped) {
+    if (!confirm("Apagar o pedido nº " + ped.numero + " e os dados da cliente? Isso não pode ser desfeito.")) return;
+    sb.from("pedidos").delete().eq("id", ped.id)
+      .then(function (r) { if (r.error) throw r.error; return carregarPedidos(); })
+      .catch(function (e) { mostrar(el("avisoPedidos"), traduzErro(e)); });
+  }
+
+  function blocoPedido(titulo) {
+    var d = document.createElement("div");
+    d.className = "pedido-bloco";
+    var s = document.createElement("small");
+    s.textContent = titulo;
+    d.appendChild(s);
+    return d;
+  }
+
+  function linhaTexto(pai, texto, classe) {
+    var d = document.createElement("div");
+    if (classe) d.className = classe;
+    d.textContent = texto;
+    pai.appendChild(d);
+    return d;
+  }
+
+  function desenharPedidos() {
+    var filtro = el("filtroPedidos").value;
+    var lista = el("listaPedidos");
+    lista.textContent = "";
+
+    var novos = pedidos.filter(function (p) { return p.status === "novo"; }).length;
+    el("nNovosAba").hidden = novos === 0;
+    el("nNovosAba").textContent = novos;
+
+    var mostrados = pedidos.filter(function (p) {
+      if (filtro === "abertos") return p.status === "novo" || p.status === "pago" || p.status === "enviado";
+      return !filtro || p.status === filtro;
+    });
+    el("contagemPedidos").textContent = pedidos.length
+      ? (mostrados.length === pedidos.length ? pedidos.length + (pedidos.length === 1 ? " pedido" : " pedidos")
+                                              : "Mostrando " + mostrados.length + " de " + pedidos.length)
+      : "";
+
+    if (!mostrados.length) {
+      var vazio = document.createElement("p");
+      vazio.className = "vazio-lista";
+      vazio.textContent = pedidos.length ? "Nenhum pedido nesta situação." : "Nenhum pedido ainda. Eles aparecem aqui quando a cliente envia a sacola pelo site.";
+      lista.appendChild(vazio);
+      return;
+    }
+
+    mostrados.forEach(function (ped) {
+      var cx = document.createElement("div");
+      cx.className = "pedido" + (ped.status === "entregue" || ped.status === "cancelado" ? " encerrado" : "");
+
+      var topo = document.createElement("div");
+      topo.className = "pedido-topo";
+      var esq = document.createElement("div");
+      var num = document.createElement("b");
+      num.textContent = "Nº " + ped.numero + " ";
+      esq.appendChild(num);
+      esq.appendChild(selo(SITUACAO[ped.status] || ped.status, "st-" + ped.status));
+      topo.appendChild(esq);
+      linhaTexto(topo, new Date(ped.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }), "pedido-quando");
+      cx.appendChild(topo);
+
+      var cli = blocoPedido("Cliente");
+      linhaTexto(cli, ped.cliente_nome);
+      var zap = document.createElement("a");
+      var tel = ped.cliente_telefone;
+      zap.href = "https://wa.me/" + (tel.length <= 11 ? "55" + tel : tel);
+      zap.target = "_blank"; zap.rel = "noopener";
+      zap.textContent = "WhatsApp " + (tel.length === 11 ? "(" + tel.slice(0, 2) + ") " + tel.slice(2, 7) + "-" + tel.slice(7)
+                                     : tel.length === 10 ? "(" + tel.slice(0, 2) + ") " + tel.slice(2, 6) + "-" + tel.slice(6) : tel);
+      cli.appendChild(zap);
+      if (ped.observacao) linhaTexto(cli, "Obs.: " + ped.observacao);
+      cx.appendChild(cli);
+
+      var pec = blocoPedido("Peças");
+      var ul = document.createElement("ul");
+      ul.className = "pedido-itens";
+      (ped.itens || []).forEach(function (it) {
+        var li = document.createElement("li");
+        li.textContent = it.qtd + "x " + it.nome + " — " + emReais(Number(it.preco) * it.qtd);
+        ul.appendChild(li);
+      });
+      pec.appendChild(ul);
+      if (ped.frete_valor !== null && ped.entrega_modo === "entrega") {
+        linhaTexto(pec, "Frete (" + (ped.frete_rotulo || "entrega") + "): " + (Number(ped.frete_valor) === 0 ? "grátis" : emReais(ped.frete_valor)));
+      }
+      linhaTexto(pec, "Total: " + emReais(ped.total), "pedido-total");
+      cx.appendChild(pec);
+
+      var ent = blocoPedido("Entrega");
+      if (ped.entrega_modo === "retirada") {
+        linhaTexto(ent, "Retira na loja");
+      } else if (ped.entrega_modo === "entrega") {
+        linhaTexto(ent, (ped.logradouro || "") + ", " + (ped.numero_end || "s/n") + (ped.complemento ? " (" + ped.complemento + ")" : ""));
+        linhaTexto(ent, (ped.bairro || "") + " — " + (ped.cidade || "") + "/" + (ped.uf || "") + " — CEP " + (ped.cep || ""));
+        if (ped.frete_prazo) linhaTexto(ent, "Prazo informado: " + ped.frete_prazo);
+      } else {
+        linhaTexto(ent, "A combinar pelo WhatsApp" + (ped.cidade ? " (" + ped.cidade + "/" + ped.uf + ", CEP " + ped.cep + ")" : ""));
+      }
+      if (ped.peso_total_g) linhaTexto(ent, "Peso estimado com a caixa: " + ped.peso_total_g + " g");
+      if (ped.rastreio) linhaTexto(ent, "Rastreio: " + ped.rastreio);
+      cx.appendChild(ent);
+
+      if (ped.status === "pago" && ped.entrega_modo !== "retirada") {
+        var rast = document.createElement("div");
+        rast.className = "pedido-rastreio";
+        var campo = document.createElement("input");
+        campo.className = "campo";
+        campo.type = "text"; campo.maxLength = 40;
+        campo.placeholder = "Código de rastreio (opcional)";
+        campo.setAttribute("aria-label", "Código de rastreio do pedido " + ped.numero);
+        rast.appendChild(campo);
+        rast.appendChild(botao("Marcar como enviado", "", function () {
+          mudarPedido(ped, { status: "enviado", rastreio: campo.value.trim() || null });
+        }));
+        cx.appendChild(rast);
+      }
+
+      var acoes = document.createElement("div");
+      acoes.className = "acoes";
+      if (ped.status === "novo") acoes.appendChild(botao("Marcar como pago", "", function () { marcarPago(ped); }));
+      if (ped.status === "pago" && ped.entrega_modo === "retirada") {
+        acoes.appendChild(botao("Cliente retirou", "", function () { mudarPedido(ped, { status: "entregue" }); }));
+      }
+      if (ped.status === "enviado") acoes.appendChild(botao("Marcar como entregue", "", function () { mudarPedido(ped, { status: "entregue" }); }));
+      if (ped.status === "novo" || ped.status === "pago") {
+        acoes.appendChild(botao("Cancelar", "vazio", function () {
+          if (confirm("Cancelar o pedido nº " + ped.numero + "?" + (ped.status === "pago" ? "\n\nA quantidade das peças não volta sozinha: ajuste na aba Peças." : ""))) {
+            mudarPedido(ped, { status: "cancelado" });
+          }
+        }));
+      }
+      if (ped.status === "cancelado" || ped.status === "entregue") {
+        acoes.appendChild(botao("Reabrir", "vazio", function () { mudarPedido(ped, { status: ped.rastreio ? "enviado" : "novo" }); }));
+      }
+      acoes.appendChild(botao("Apagar", "perigo", function () { apagarPedido(ped); }));
+      cx.appendChild(acoes);
+
+      lista.appendChild(cx);
+    });
+  }
 
   // ======================================================== conta
 

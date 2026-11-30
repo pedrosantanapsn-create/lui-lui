@@ -149,8 +149,11 @@
     return { valor: gratis ? 0 : Number(regra.valor), gratis: gratis, regra: regra };
   }
 
-  function mensagemDoPedido() {
-    var linhas = ["Olá! Quero fazer este pedido:", ""];
+  // numero: número do pedido registrado no painel (ou null, se o registro
+  // falhou). dados: o que a cliente preencheu, para a loja não precisar
+  // perguntar de novo.
+  function mensagemDoPedido(numero, dados) {
+    var linhas = [numero ? "Olá! Fiz o pedido nº " + numero + " pelo site:" : "Olá! Quero fazer este pedido:", ""];
     sacola.forEach(function (it) {
       var p = pecaPorId(it.id);
       if (p) linhas.push(it.qtd + "x " + p.nome + " — " + emReais(Number(p.preco) * it.qtd));
@@ -168,6 +171,13 @@
       linhas.push("Total: " + emReais(subtotal() + f.valor));
     } else {
       linhas.push("Total: " + emReais(subtotal()));
+    }
+
+    if (dados) {
+      linhas.push("");
+      linhas.push("Nome: " + dados.nome);
+      if (dados.endereco) linhas.push("Endereço: " + dados.endereco);
+      if (dados.observacao) linhas.push("Observação: " + dados.observacao);
     }
     return linhas.join("\n");
   }
@@ -318,9 +328,20 @@
       }
     }
 
-    var enviar = el("sacolaEnviar");
-    enviar.hidden = !sacola.length;
-    enviar.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(mensagemDoPedido());
+    el("sacolaEnviar").hidden = !sacola.length;
+
+    // dados da cliente: o endereço só é pedido quando há entrega calculada
+    var dados = el("sacolaDados");
+    if (dados) {
+      dados.hidden = !sacola.length;
+      var comEndereco = !!(f && !f.retirada);
+      el("pedEndereco").hidden = !comEndereco;
+      if (comEndereco) {
+        el("pedCidade").textContent = entrega.cidade + "/" + entrega.uf + " · CEP " + entrega.cep;
+        if (!el("pedRua").value && entrega.logradouro) el("pedRua").value = entrega.logradouro;
+        if (!el("pedBairro").value && entrega.bairro) el("pedBairro").value = entrega.bairro;
+      }
+    }
 
     var blocoCep = el("sacolaFrete");
     if (blocoCep) blocoCep.hidden = !freteLigado || !sacola.length;
@@ -417,7 +438,10 @@
               guardar(CHAVE_ENTREGA, null);
               recadoCep = "Não encontrei esse CEP. Confira os números.";
             } else {
-              entrega = { cep: d.slice(0, 5) + "-" + d.slice(5), cidade: j.localidade, uf: j.uf, modo: "entrega" };
+              entrega = { cep: d.slice(0, 5) + "-" + d.slice(5), cidade: j.localidade, uf: j.uf, modo: "entrega",
+                          logradouro: j.logradouro || "", bairro: j.bairro || "" };
+              // CEP novo: a rua e o bairro antigos não valem mais
+              if (el("pedRua")) { el("pedRua").value = ""; el("pedBairro").value = ""; }
               guardar(CHAVE_ENTREGA, entrega);
               recadoCep = "";
             }
@@ -626,9 +650,110 @@
     if (d && !d.open) d.showModal();
   }
 
+  /* ------------------------------------------------- enviar o pedido */
+
+  var banco = null;   // cliente do banco, guardado ao carregar o catálogo
+
+  function erroPedido(texto, campo) {
+    el("pedErro").textContent = texto;
+    if (campo) campo.focus();
+    return null;
+  }
+
+  function lerDadosDaCliente() {
+    var nome = el("pedNome").value.trim();
+    var tel = el("pedTelefone").value.replace(/\D/g, "");
+    if (nome.length < 2) return erroPedido("Escreva o seu nome.", el("pedNome"));
+    if (tel.length < 10 || tel.length > 11) return erroPedido("Escreva o seu WhatsApp com DDD.", el("pedTelefone"));
+
+    var dados = { nome: nome, telefone: tel, observacao: el("pedObs").value.trim(), endereco: "" };
+    var f = fretePedido();
+    var envio = { modo: "combinar" };
+    if (f && f.retirada) {
+      envio.modo = "retirada";
+    } else if (f) {
+      var rua = el("pedRua").value.trim(), num = el("pedNumero").value.trim(),
+          comp = el("pedComplemento").value.trim(), bairro = el("pedBairro").value.trim();
+      if (!rua) return erroPedido("Escreva a rua da entrega.", el("pedRua"));
+      if (!num) return erroPedido("Escreva o número da casa ou do prédio.", el("pedNumero"));
+      if (!bairro) return erroPedido("Escreva o bairro.", el("pedBairro"));
+      envio = { modo: "entrega", cep: entrega.cep, cidade: entrega.cidade, uf: entrega.uf,
+                logradouro: rua, numero: num, complemento: comp, bairro: bairro };
+      dados.endereco = rua + ", " + num + (comp ? " (" + comp + ")" : "") + " — " + bairro + ", " +
+                       entrega.cidade + "/" + entrega.uf + ", CEP " + entrega.cep;
+    } else if (entrega && entrega.modo === "entrega") {
+      envio.cep = entrega.cep; envio.cidade = entrega.cidade; envio.uf = entrega.uf;
+    }
+    el("pedErro").textContent = "";
+    return { dados: dados, envio: envio };
+  }
+
+  function mostrarFeito(numero, mensagem) {
+    el("feitoTitulo").textContent = numero ? "Pedido nº " + numero + " registrado" : "Falta só enviar";
+    el("feitoTexto").textContent = numero
+      ? "Agora envie a mensagem pelo WhatsApp para a loja confirmar e combinar o pagamento."
+      : "Não consegui registrar o pedido no sistema, mas ele já está escrito: envie pelo WhatsApp que a loja atende do mesmo jeito.";
+    el("feitoWhats").href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(mensagem);
+    document.querySelector("#sacola .sacola-corpo").hidden = true;
+    el("sacolaPe").hidden = true;
+    el("sacolaFeito").hidden = false;
+    el("feitoWhats").focus();
+  }
+
+  function voltarDaConfirmacao() {
+    document.querySelector("#sacola .sacola-corpo").hidden = false;
+    el("sacolaPe").hidden = false;
+    el("sacolaFeito").hidden = true;
+  }
+
+  function enviarPedido() {
+    var lido = lerDadosDaCliente();
+    if (!lido || !sacola.length) return;
+
+    var botao = el("sacolaEnviar");
+    botao.disabled = true;
+    botao.textContent = "Registrando…";
+
+    var itens = sacola.map(function (it) { return { id: it.id, qtd: it.qtd }; });
+    var registro = banco
+      ? banco.rpc("criar_pedido", {
+          p_cliente: { nome: lido.dados.nome, telefone: lido.dados.telefone, observacao: lido.dados.observacao },
+          p_itens: itens, p_entrega: lido.envio })
+      : Promise.resolve({ error: true });
+
+    Promise.resolve(registro)
+      .then(function (r) { return r && !r.error && r.data ? r.data.numero : null; }, function () { return null; })
+      .then(function (numero) {
+        // a mensagem é montada antes de esvaziar a sacola
+        var mensagem = mensagemDoPedido(numero, lido.dados);
+        mostrarFeito(numero, mensagem);
+        if (numero) {
+          sacola = [];
+          guardar(CHAVE_SACOLA, null);
+          el("pedObs").value = "";
+          atualizarBotoes();
+          atualizarBarra();
+        }
+        botao.disabled = false;
+        botao.textContent = "Enviar pedido";
+      });
+  }
+
   function iniciarSacola() {
     var d = el("sacola");
     if (!d) return;
+    el("sacolaEnviar").addEventListener("click", enviarPedido);
+    el("sacolaDados").addEventListener("submit", function (ev) { ev.preventDefault(); enviarPedido(); });
+    el("feitoFechar").addEventListener("click", function () { d.close(); });
+    el("sacolaDados").addEventListener("input", function () { el("pedErro").textContent = ""; });
+    d.addEventListener("close", function () {
+      if (!el("sacolaFeito").hidden) { voltarDaConfirmacao(); desenharSacola(); }
+    });
+    el("pedTelefone").addEventListener("input", function () {
+      var n = this.value.replace(/\D/g, "").slice(0, 11);
+      this.value = n.length > 6 ? "(" + n.slice(0, 2) + ") " + n.slice(2, n.length - 4) + "-" + n.slice(-4)
+                 : n.length > 2 ? "(" + n.slice(0, 2) + ") " + n.slice(2) : n;
+    });
     el("sacolaAbrir").addEventListener("click", abrirSacola);
     el("sacolaFechar").addEventListener("click", function () { d.close(); });
     el("sacolaContinuar").addEventListener("click", function () {
@@ -743,6 +868,7 @@
     }
 
     var sb = window.supabase.createClient(URL_BANCO, CHAVE);
+    banco = sb;
 
     sb.from("produtos")
       .select("id,nome,categoria,preco,foto_url,fotos_extras,descricao,estoque,destaque,ordem,criado_em")
