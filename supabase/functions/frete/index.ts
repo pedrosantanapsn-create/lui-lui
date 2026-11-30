@@ -7,6 +7,8 @@
 // Ações (campo "acao" do corpo):
 //   cotar  -> devolve as opções de envio para um CEP e uma lista de peças
 //   pedido -> confere de novo o frete escolhido e grava o pedido
+//   etiqueta_criar / etiqueta_pagar / etiqueta_imprimir / etiqueta_atualizar
+//          -> só para quem está no painel da loja (administradores)
 //
 // É pública de propósito, como o próprio catálogo: quem chama é o navegador
 // da cliente. Nada aqui devolve dado pessoal, e os preços são sempre lidos
@@ -129,6 +131,137 @@ async function cotar(cep: string, itens: Item[]): Promise<{ opcoes: Opcao[]; err
   return opcoes.length ? { opcoes } : { opcoes, erro: "sem_opcao" };
 }
 
+// ------------------------------------------------------------ etiquetas
+
+async function chamarSF(metodo: string, caminho: string, corpo?: unknown) {
+  let r: Response;
+  try {
+    r = await fetch(`${SF_URL}${caminho}`, {
+      method: metodo,
+      headers: {
+        "Authorization": `Bearer ${SF_TOKEN}`,
+        "User-Agent": AGENTE,
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+      },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (_e) {
+    return { ok: false, status: 0, dados: null as any, texto: "A SuperFrete não respondeu. Tente de novo em instantes." };
+  }
+  const bruto = await r.text();
+  let dados: any = null;
+  try { dados = JSON.parse(bruto); } catch { /* resposta sem JSON */ }
+  let texto = "";
+  if (!r.ok) {
+    // mostra para a loja o que a transportadora disse, sem inventar
+    const m = dados?.message ?? dados?.error ?? dados?.errors ?? bruto;
+    texto = (typeof m === "string" ? m : JSON.stringify(m)).slice(0, 400);
+    console.error("SuperFrete", metodo, caminho, r.status, texto);
+  }
+  return { ok: r.ok, status: r.status, dados, texto };
+}
+
+// Só administradores do painel podem mexer com etiqueta.
+async function ehAdmin(req: Request) {
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return false;
+  const { data, error } = await banco.auth.getUser(token);
+  if (error || !data?.user) return false;
+  const { data: adm } = await banco.from("administradores").select("user_id").eq("user_id", data.user.id).limit(1);
+  return !!adm?.length;
+}
+
+async function etiqueta(acao: string, pedidoId: string) {
+  if (!SF_TOKEN) return responder({ erro: "A chave da SuperFrete não está configurada no servidor." }, 400);
+  if (!UUID.test(pedidoId)) return responder({ erro: "Pedido inválido." }, 400);
+
+  const { data: peds } = await banco.from("pedidos").select("*").eq("id", pedidoId).limit(1);
+  const ped = peds?.[0];
+  if (!ped) return responder({ erro: "Pedido não encontrado." }, 404);
+
+  if (acao === "etiqueta_criar") {
+    if (ped.etiqueta_id) return responder({ erro: "Este pedido já tem etiqueta." }, 400);
+    if (ped.entrega_modo !== "entrega" || !ped.frete_servico) {
+      return responder({ erro: "Este pedido não tem um serviço de envio escolhido." }, 400);
+    }
+    const { data: cfgs } = await banco.from("config_loja").select("*").limit(1);
+    const cfg = cfgs?.[0] ?? {};
+    const falta = ["rem_nome", "rem_logradouro", "rem_numero", "rem_bairro", "rem_cidade", "rem_uf", "cep_origem"]
+      .filter((k) => !cfg[k]);
+    if (falta.length) return responder({ erro: "Preencha o endereço do remetente na aba Frete antes de gerar etiquetas." }, 400);
+
+    const itens = Array.isArray(ped.itens) ? ped.itens : [];
+    const corpo = {
+      from: {
+        name: cfg.rem_nome, address: cfg.rem_logradouro, number: cfg.rem_numero,
+        complement: cfg.rem_complemento ?? "", district: cfg.rem_bairro, city: cfg.rem_cidade,
+        state_abbr: cfg.rem_uf, postal_code: String(cfg.cep_origem).replace(/\D/g, ""),
+      },
+      to: {
+        name: ped.cliente_nome, address: ped.logradouro ?? "", number: ped.numero_end ?? "S/N",
+        complement: ped.complemento ?? "", district: ped.bairro ?? "", city: ped.cidade ?? "",
+        state_abbr: ped.uf ?? "", postal_code: String(ped.cep ?? "").replace(/\D/g, ""),
+        document: ped.cliente_cpf ?? "", phone: String(ped.cliente_telefone ?? "").slice(-11),
+      },
+      service: Number(ped.frete_servico),
+      products: itens.map((i: any) => ({
+        name: String(i.nome).slice(0, 80), quantity: Number(i.qtd), unitary_value: Number(i.preco),
+      })),
+      volumes: {
+        height: Number(cfg.caixa_altura_cm ?? 2), width: Number(cfg.caixa_largura_cm ?? 11),
+        length: Number(cfg.caixa_comprimento_cm ?? 16),
+        weight: Math.max(0.01, Number(ped.peso_total_g ?? cfg.peso_padrao_g ?? 30) / 1000),
+      },
+      options: { insurance_value: 0, receipt: false, own_hand: false, non_commercial: true },
+      platform: "Site Liu e Lui",
+    };
+    const r = await chamarSF("POST", "/api/v0/cart", corpo);
+    if (!r.ok || !r.dados?.id) return responder({ erro: r.texto || "A SuperFrete não criou a etiqueta." }, 400);
+    await banco.from("pedidos").update({
+      etiqueta_id: String(r.dados.id), etiqueta_status: String(r.dados.status ?? "pending"),
+      etiqueta_valor: Number(r.dados.price) || null,
+    }).eq("id", ped.id);
+    return responder({ ok: true });
+  }
+
+  if (!ped.etiqueta_id) return responder({ erro: "Este pedido ainda não tem etiqueta." }, 400);
+
+  if (acao === "etiqueta_pagar") {
+    const r = await chamarSF("POST", "/api/v0/checkout", { orders: [ped.etiqueta_id] });
+    if (!r.ok) {
+      return responder({ erro: r.status === 409 ? "Saldo insuficiente na carteira da SuperFrete. Coloque saldo e tente de novo." : (r.texto || "A SuperFrete não confirmou o pagamento.") }, 400);
+    }
+    const o = r.dados?.purchase?.orders?.find?.((x: any) => String(x.id) === String(ped.etiqueta_id)) ?? r.dados?.purchase?.orders?.[0];
+    await banco.from("pedidos").update({
+      etiqueta_status: String(r.dados?.purchase?.status ?? "paid") === "paid" ? "released" : String(r.dados?.purchase?.status),
+      rastreio: o?.tracking ? String(o.tracking).slice(0, 40) : ped.rastreio,
+      etiqueta_url: o?.print?.url ?? ped.etiqueta_url,
+    }).eq("id", ped.id);
+    return responder({ ok: true });
+  }
+
+  if (acao === "etiqueta_imprimir") {
+    const r = await chamarSF("POST", "/api/v0/tag/print", { orders: [ped.etiqueta_id] });
+    if (!r.ok || !r.dados?.url) return responder({ erro: r.texto || "A SuperFrete não devolveu a etiqueta. Ela já foi paga?" }, 400);
+    await banco.from("pedidos").update({ etiqueta_url: r.dados.url }).eq("id", ped.id);
+    return responder({ ok: true, url: r.dados.url });
+  }
+
+  if (acao === "etiqueta_atualizar") {
+    const r = await chamarSF("GET", `/api/v0/order/info/${encodeURIComponent(ped.etiqueta_id)}`);
+    if (!r.ok) return responder({ erro: r.texto || "Não consegui consultar a etiqueta." }, 400);
+    await banco.from("pedidos").update({
+      etiqueta_status: r.dados?.status ? String(r.dados.status) : ped.etiqueta_status,
+      rastreio: r.dados?.tracking ? String(r.dados.tracking).slice(0, 40) : ped.rastreio,
+    }).eq("id", ped.id);
+    return responder({ ok: true });
+  }
+
+  return responder({ erro: "acao" }, 400);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return responder({ erro: "metodo" }, 405);
@@ -166,6 +299,11 @@ Deno.serve(async (req) => {
     });
     if (error) return responder({ erro: error.message }, 400);
     return responder(data);
+  }
+
+  if (typeof dados.acao === "string" && dados.acao.startsWith("etiqueta_")) {
+    if (!(await ehAdmin(req))) return responder({ erro: "Entre no painel de novo para usar as etiquetas." }, 401);
+    return etiqueta(dados.acao, String(dados.pedido ?? ""));
   }
 
   return responder({ erro: "acao" }, 400);
