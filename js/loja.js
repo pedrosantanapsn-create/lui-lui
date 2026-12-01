@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  var WHATSAPP  = "5519991703150";
+  var WHATSAPP  = "5519993864890";
   var URL_BANCO = "https://usgguljynvqorgzmaokh.supabase.co";
   var CHAVE     = "sb_publishable_iX1zDJp44BpBbcFseJxztQ_KX8HWhU5";
   var CHAVE_ENTREGA = "liuelui-entrega";
