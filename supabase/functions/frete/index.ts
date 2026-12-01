@@ -156,9 +156,15 @@ async function chamarSF(metodo: string, caminho: string, corpo?: unknown) {
   let texto = "";
   if (!r.ok) {
     // mostra para a loja o que a transportadora disse, sem inventar
-    const m = dados?.message ?? dados?.error ?? dados?.errors ?? bruto;
-    texto = (typeof m === "string" ? m : JSON.stringify(m)).slice(0, 400);
-    console.error("SuperFrete", metodo, caminho, r.status, texto);
+    // a mensagem geral ("Ocorreu um ou mais erros") vem junto com o
+    // detalhe de cada campo; os dois interessam
+    const partes: string[] = [];
+    for (const m of [dados?.message, dados?.error, dados?.errors, dados?.details]) {
+      if (m === undefined || m === null || m === "") continue;
+      partes.push(typeof m === "string" ? m : JSON.stringify(m));
+    }
+    texto = (partes.length ? partes.join(" — ") : bruto).slice(0, 700);
+    console.error("SuperFrete", metodo, caminho, r.status, bruto.slice(0, 1500));
   }
   return { ok: r.ok, status: r.status, dados, texto };
 }
