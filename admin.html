@@ -399,17 +399,6 @@
     <div class="secao-titulo"><h2>Conta</h2></div>
 
     <div class="cartao bloco">
-      <h3>Nota da loja no Google</h3>
-      <p class="explica" style="margin-top:0">Aparece na página inicial do site, com o link para as avaliações. Copie os números da ficha da loja no Google e atualize de vez em quando. Em branco, o bloco some do site.</p>
-      <div class="dupla">
-        <div class="grupo"><label for="googleNota">Nota (de 1 a 5)</label><input class="campo" type="number" id="googleNota" min="1" max="5" step="0.1" inputmode="decimal" placeholder="4,8"></div>
-        <div class="grupo"><label for="googleQuantas">Quantidade de avaliações</label><input class="campo" type="number" id="googleQuantas" min="0" step="1" inputmode="numeric"></div>
-      </div>
-      <button class="btn" id="btnSalvarGoogle" type="button">Salvar nota</button>
-      <div class="aviso" id="avisoGoogle" role="status"></div>
-    </div>
-
-    <div class="cartao bloco">
       <h3>Quem está usando</h3>
       <p id="conta" style="margin:0 0 1rem"></p>
       <button class="btn vazio" id="btnSair" type="button">Sair do painel</button>
@@ -1104,8 +1093,6 @@
       config = (rs[0].data || [])[0] || {};
       el("freteAtivo").checked = !!config.frete_ativo;
       preencherEmbalagem();
-      el("googleNota").value = valorOuVazio(config.google_nota);
-      el("googleQuantas").value = valorOuVazio(config.google_avaliacoes);
       var marcados = String(config.sf_servicos || "1,2,17").split(",");
       document.querySelectorAll(".sf-servico").forEach(function (c) { c.checked = marcados.indexOf(c.value) !== -1; });
       el("freteAcrescimo").value = Number(config.frete_acrescimo) > 0 ? config.frete_acrescimo : "";
@@ -1288,26 +1275,6 @@
         mostrar(el("avisoEmbalagem"), "Embalagem salva.", "ok");
       })
       .catch(function (e) { mostrar(el("avisoEmbalagem"), traduzErro(e)); })
-      .finally(function () { btn.disabled = false; });
-  });
-
-  el("btnSalvarGoogle").addEventListener("click", function () {
-    var btn = this;
-    var notaTxt = el("googleNota").value.trim().replace(",", ".");
-    var nota = notaTxt === "" ? null : Math.round(parseFloat(notaTxt) * 10) / 10;
-    var quantasTxt = el("googleQuantas").value.trim();
-    var quantas = quantasTxt === "" ? null : parseInt(quantasTxt, 10);
-    if (nota !== null && !(nota >= 1 && nota <= 5)) return mostrar(el("avisoGoogle"), "A nota vai de 1 a 5.");
-    if (quantas !== null && !(quantas >= 0)) return mostrar(el("avisoGoogle"), "A quantidade não pode ser negativa.");
-    var dados = { google_nota: nota, google_avaliacoes: quantas };
-    btn.disabled = true;
-    sb.from("config_loja").update(dados).eq("id", true)
-      .then(function (r) {
-        if (r.error) throw r.error;
-        config = Object.assign({}, config, dados);
-        mostrar(el("avisoGoogle"), "Nota salva.", "ok");
-      })
-      .catch(function (e) { mostrar(el("avisoGoogle"), traduzErro(e)); })
       .finally(function () { btn.disabled = false; });
   });
 

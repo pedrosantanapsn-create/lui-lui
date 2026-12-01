@@ -1045,20 +1045,6 @@
     if (ordem) ordem.addEventListener("change", function () { filtroAtual.ordem = ordem.value; desenharGrade(); });
   }
 
-  // Nota da loja no Google: os números ficam na configuração, para a loja
-  // atualizar pelo painel. Sem número cadastrado, o bloco não aparece.
-  function mostrarNotaGoogle(config) {
-    var bloco = el("notaGoogle");
-    if (!bloco) return;
-    var nota = config ? Number(config.google_nota) : 0;
-    if (!(nota >= 1)) { bloco.hidden = true; return; }
-    el("notaValor").textContent = nota.toFixed(1).replace(".", ",");
-    el("notaCheias").style.width = (nota / 5 * 100) + "%";
-    var n = config.google_avaliacoes;
-    el("notaQuantas").textContent = n ? " · " + n + (n === 1 ? " avaliação" : " avaliações") : "";
-    bloco.hidden = false;
-  }
-
   /* ------------------------------------------------- carregar do banco */
 
   function carregar() {
@@ -1110,11 +1096,10 @@
   // funcionando e o pedido segue pelo WhatsApp sem o valor do frete.
   function carregarFrete(sb) {
     Promise.all([
-      sb.from("config_loja").select("frete_ativo,frete_gratis_acima,frete_modo,google_nota,google_avaliacoes").limit(1),
+      sb.from("config_loja").select("frete_ativo,frete_gratis_acima,frete_modo").limit(1),
       sb.from("frete_regras").select("rotulo,escopo,cidades,uf,valor,prazo,ordem").eq("ativo", true).order("ordem")
     ]).then(function (rs) {
       if (rs[0].error || rs[1].error) return;
-      mostrarNotaGoogle((rs[0].data || [])[0]);
       ativarFrete((rs[0].data || [])[0], rs[1].data);
     }).catch(function () { /* fica sem frete */ });
   }
