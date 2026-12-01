@@ -784,6 +784,10 @@
       if (!rua) return erroPedido("Escreva a rua da entrega.", el("pedRua"));
       if (!num) return erroPedido("Escreva o número da casa ou do prédio.", el("pedNumero"));
       if (!bairro) return erroPedido("Escreva o bairro.", el("pedBairro"));
+      // a transportadora só aceita etiqueta com nome e sobrenome
+      if (nome.split(/\s+/).filter(function (p) { return p.length > 1; }).length < 2) {
+        return erroPedido("Para a entrega, escreva o nome completo (nome e sobrenome).", el("pedNome"));
+      }
       var cpf = el("pedCpf").value.replace(/\D/g, "");
       if (!cpfValido(cpf)) return erroPedido("Confira o CPF: ele precisa ter 11 números válidos.", el("pedCpf"));
       dados.cpf = cpf;

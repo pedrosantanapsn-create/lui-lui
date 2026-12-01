@@ -142,6 +142,7 @@
   .pedido-bloco small{display:block; font-size:.7rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--cinza)}
   .pedido-itens{list-style:none; margin:0; padding:0}
   .pedido-total{font-weight:600}
+  .link-botao{background:none; border:0; padding:0; margin-left:.4rem; cursor:pointer; color:var(--ouro-escuro); font:inherit; font-size:.82rem; text-decoration:underline}
   .pedido-rastreio{display:flex; gap:.4rem; margin-top:.6rem}
   .pedido-rastreio input{flex:1; min-width:0}
   .pedido .acoes{display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.7rem}
@@ -1324,6 +1325,24 @@
   // Todas as ações de etiqueta passam pelo servidor, que guarda a chave
   // da SuperFrete. A janela de impressão é aberta antes da resposta para o
   // navegador não bloquear como pop-up.
+  // A SuperFrete devolve os erros por campo, em formato técnico:
+  //   Ocorreu um ou mais erros. — {"to.name":["O nome ... completo"]}
+  // Aqui vira uma frase só, dizendo de quem é o dado.
+  function explicarErroEtiqueta(texto) {
+    if (!texto) return "algo deu errado.";
+    var corte = texto.indexOf("{");
+    if (corte === -1) return texto;
+    try {
+      var campos = JSON.parse(texto.slice(corte));
+      var frases = [];
+      Object.keys(campos).forEach(function (k) {
+        var de = k.indexOf("to.") === 0 ? " (dado da cliente)" : k.indexOf("from.") === 0 ? " (dado do remetente, na aba Frete)" : "";
+        [].concat(campos[k]).forEach(function (m) { frases.push(String(m) + de); });
+      });
+      return frases.length ? frases.join(" · ") : texto;
+    } catch (e) { return texto; }
+  }
+
   function acaoEtiqueta(btn, ped, acao) {
     var janela = acao === "etiqueta_imprimir" ? window.open("", "_blank") : null;
     btn.disabled = true;
@@ -1345,7 +1364,7 @@
       .catch(function (e) {
         if (janela) janela.close();
         btn.disabled = false;
-        mostrar(el("avisoPedidos"), "Etiqueta: " + (e && e.message ? e.message : "algo deu errado."));
+        mostrar(el("avisoPedidos"), "Etiqueta: " + explicarErroEtiqueta(e && e.message));
         window.scrollTo(0, 0);
       });
   }
@@ -1424,6 +1443,22 @@
       zap.textContent = "WhatsApp " + (tel.length === 11 ? "(" + tel.slice(0, 2) + ") " + tel.slice(2, 7) + "-" + tel.slice(7)
                                      : tel.length === 10 ? "(" + tel.slice(0, 2) + ") " + tel.slice(2, 6) + "-" + tel.slice(6) : tel);
       cli.appendChild(zap);
+      if (ped.status !== "entregue" && ped.status !== "cancelado") {
+        var corrigir = document.createElement("button");
+        corrigir.type = "button";
+        corrigir.className = "link-botao";
+        corrigir.textContent = "Corrigir nome";
+        corrigir.addEventListener("click", function () {
+          var novo = prompt("Nome completo da cliente:", ped.cliente_nome);
+          if (novo === null) return;
+          novo = novo.trim();
+          if (novo.length < 2 || novo.length > 80) return mostrar(el("avisoPedidos"), "O nome precisa ter entre 2 e 80 letras.");
+          mudarPedido(ped, { cliente_nome: novo });
+        });
+        cli.appendChild(document.createTextNode(" "));
+        cli.firstChild.nextSibling.appendChild(document.createTextNode(" "));
+        cli.firstChild.nextSibling.appendChild(corrigir);
+      }
       if (ped.cliente_cpf) {
         var c = ped.cliente_cpf;
         linhaTexto(cli, "CPF " + c.slice(0, 3) + "." + c.slice(3, 6) + "." + c.slice(6, 9) + "-" + c.slice(9));
