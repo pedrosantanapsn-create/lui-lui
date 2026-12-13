@@ -85,11 +85,75 @@
   // informado não tem controle: vale só o limite geral.
   function limiteDaPeca(id) {
     var p = pecaPorId(id);
+    if (p && semPreco(p)) return 0;
     if (!p || p.estoque === null || p.estoque === undefined) return MAX_POR_PECA;
     return Math.max(0, Math.min(MAX_POR_PECA, p.estoque));
   }
 
   function esgotada(p) { return p.estoque === 0; }
+
+  // Peça cadastrada sem preço não é vendida pelo site: a cliente consulta
+  // o valor pelo WhatsApp. Evita pedido de R$ 0,00.
+  function semPreco(p) { return !(Number(p.preco) > 0); }
+
+  function emPromocao(p) { return !semPreco(p) && Number(p.preco_antigo) > Number(p.preco); }
+
+  function linkConsulta(p) {
+    return "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(
+      "Olá! Qual é o valor desta peça? " + p.nome + "\n" + linkDaPeca(p.id));
+  }
+
+  // preço atual e, em promoção, o antigo riscado ao lado
+  function precoEmElemento(caixa, p) {
+    caixa.textContent = "";
+    if (semPreco(p)) { caixa.textContent = "Consulte o valor"; return; }
+    if (emPromocao(p)) {
+      var antigo = elemento("s", "preco-antigo", emReais(p.preco_antigo));
+      antigo.setAttribute("aria-label", "De " + emReais(p.preco_antigo));
+      caixa.appendChild(antigo);
+      caixa.appendChild(document.createTextNode(" "));
+    }
+    caixa.appendChild(document.createTextNode(emReais(p.preco)));
+  }
+
+  /* ------------------------------------------------- favoritas */
+
+  var CHAVE_FAVORITAS = "liuelui-favoritas";
+  var favoritas = [];
+
+  function ehFavorita(id) { return favoritas.indexOf(id) !== -1; }
+
+  function pintarCoracoes() {
+    document.querySelectorAll(".favorito[data-id]").forEach(function (b) {
+      var sim = ehFavorita(b.dataset.id);
+      b.classList.toggle("ativo", sim);
+      b.setAttribute("aria-pressed", sim ? "true" : "false");
+      if (b.classList.contains("favorito-texto")) {
+        b.textContent = sim ? "♥ Nas suas favoritas" : "♡ Guardar nas favoritas";
+      } else {
+        b.textContent = sim ? "♥" : "♡";
+        b.setAttribute("aria-label", sim ? "Tirar das favoritas" : "Guardar nas favoritas");
+      }
+    });
+    var filtroFav = filtros && filtros.querySelector('[data-categoria="favoritas"]');
+    if (filtroFav) filtroFav.hidden = favoritas.length === 0;
+  }
+
+  function alternarFavorita(id) {
+    var i = favoritas.indexOf(id);
+    if (i === -1) favoritas.push(id); else favoritas.splice(i, 1);
+    guardar(CHAVE_FAVORITAS, favoritas.length ? favoritas : null);
+    // quem está vendo só as favoritas vê a peça sair na hora
+    if (filtroAtual.categoria === "favoritas") {
+      if (!favoritas.length) escolherCategoria("todos"); else desenharGrade();
+    }
+    pintarCoracoes();
+  }
+
+  function lerFavoritas() {
+    var g = ler(CHAVE_FAVORITAS);
+    favoritas = Array.isArray(g) ? g.filter(function (id) { return !!pecaPorId(id); }) : [];
+  }
 
   function avisoDeEstoque(p) {
     if (p.estoque === 0) return "Esgotada";
@@ -589,9 +653,17 @@
     if (estoqueTxt) {
       moldura.appendChild(elemento("span", "tag tag-estoque" + (esgotada(p) ? " esgotada" : ""), estoqueTxt));
     }
+    else if (emPromocao(p)) moldura.appendChild(elemento("span", "tag tag-promo", "Promoção"));
     else if (novidades[p.id]) moldura.appendChild(elemento("span", "tag tag-novidade", "Novidade"));
     if (esgotada(p)) art.classList.add("pcard-esgotada");
     art.appendChild(moldura);
+
+    // coração fica sobre a foto, fora do link, para o toque não abrir a peça
+    var coracao = elemento("button", "favorito favorito-card", "♡");
+    coracao.type = "button";
+    coracao.dataset.id = p.id;
+    coracao.addEventListener("click", function () { alternarFavorita(p.id); });
+    art.appendChild(coracao);
 
     var meta = elemento("div", "meta");
     meta.appendChild(elemento("span", "cat", ROTULOS[p.categoria] || p.categoria));
@@ -602,17 +674,27 @@
     meta.appendChild(titulo);
 
     var linha = elemento("div", "row");
-    linha.appendChild(elemento("span", "price", emReais(p.preco)));
+    var preco = elemento("span", "price");
+    precoEmElemento(preco, p);
+    linha.appendChild(preco);
 
-    var botao = elemento("button", "adicionar", "Adicionar");
-    botao.type = "button";
-    botao.dataset.id = p.id;
-    botao.addEventListener("click", function () {
-      // já está na sacola: o toque abre a sacola em vez de somar sem querer
-      if (itemDaSacola(p.id)) abrirSacola();
-      else mudarQuantidade(p.id, 1);
-    });
-    linha.appendChild(botao);
+    if (semPreco(p)) {
+      var consulta = elemento("a", "adicionar", "Consultar");
+      consulta.href = linkConsulta(p);
+      consulta.target = "_blank";
+      consulta.rel = "noopener";
+      linha.appendChild(consulta);
+    } else {
+      var botao = elemento("button", "adicionar", "Adicionar");
+      botao.type = "button";
+      botao.dataset.id = p.id;
+      botao.addEventListener("click", function () {
+        // já está na sacola: o toque abre a sacola em vez de somar sem querer
+        if (itemDaSacola(p.id)) abrirSacola();
+        else mudarQuantidade(p.id, 1);
+      });
+      linha.appendChild(botao);
+    }
 
     meta.appendChild(linha);
     art.appendChild(meta);
@@ -664,7 +746,7 @@
 
     el("pecaCat").textContent = ROTULOS[p.categoria] || p.categoria;
     el("pecaNome").textContent = p.nome;
-    el("pecaPreco").textContent = emReais(p.preco);
+    precoEmElemento(el("pecaPreco"), p);
     var est = el("pecaEstoque");
     est.textContent = avisoDeEstoque(p);
     est.hidden = !est.textContent;
@@ -695,9 +777,15 @@
 
     var botao = el("pecaAdicionar");
     botao.dataset.id = p.id;
+    botao.hidden = semPreco(p);
+    var consultar = el("pecaConsultar");
+    consultar.hidden = !semPreco(p);
+    consultar.href = linkConsulta(p);
+    el("pecaFavorito").dataset.id = p.id;
 
     el("pecaDuvida").href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(
-      "Olá! Tenho uma dúvida sobre esta peça: " + p.nome + " (" + emReais(p.preco) + ")\n" + linkDaPeca(p.id));
+      "Olá! Tenho uma dúvida sobre esta peça: " + p.nome +
+      (semPreco(p) ? "" : " (" + emReais(p.preco) + ")") + "\n" + linkDaPeca(p.id));
     el("pecaCopiado").textContent = "";
 
     // até 4 peças da mesma categoria
@@ -710,10 +798,15 @@
     parecidas.hidden = outras.length === 0;
 
     atualizarBotoes();
+    pintarCoracoes();
   }
 
   function iniciarPeca() {
     if (!el("peca")) return;
+
+    el("pecaFavorito").addEventListener("click", function () {
+      if (this.dataset.id) alternarFavorita(this.dataset.id);
+    });
 
     el("pecaAdicionar").addEventListener("click", function () {
       var id = this.dataset.id;
@@ -934,11 +1027,17 @@
   function pecasFiltradas() {
     var termo = semAcento(filtroAtual.busca);
     var lista = pecas.filter(function (p) {
-      if (filtroAtual.categoria !== "todos" && p.categoria !== filtroAtual.categoria) return false;
+      var c = filtroAtual.categoria;
+      if (c === "promo") { if (!emPromocao(p)) return false; }
+      else if (c === "favoritas") { if (!ehFavorita(p.id)) return false; }
+      else if (c !== "todos" && p.categoria !== c) return false;
       return !termo || semAcento(p.nome).indexOf(termo) !== -1;
     });
-    if (filtroAtual.ordem === "menor") lista.sort(function (a, b) { return Number(a.preco) - Number(b.preco); });
-    if (filtroAtual.ordem === "maior") lista.sort(function (a, b) { return Number(b.preco) - Number(a.preco); });
+    // peça sem preço vai sempre para o fim quando a ordem é por valor
+    if (filtroAtual.ordem === "menor") lista.sort(function (a, b) {
+      return (semPreco(a) - semPreco(b)) || Number(a.preco) - Number(b.preco); });
+    if (filtroAtual.ordem === "maior") lista.sort(function (a, b) {
+      return (semPreco(a) - semPreco(b)) || Number(b.preco) - Number(a.preco); });
     if (filtroAtual.ordem === "novas") lista.sort(function (a, b) { return new Date(b.criado_em) - new Date(a.criado_em); });
     return lista;
   }
@@ -960,6 +1059,7 @@
     }
     if (aviso) aviso.hidden = lista.length > 0;
     atualizarBotoes();
+    pintarCoracoes();
   }
 
   function escolherCategoria(c) {
@@ -1002,6 +1102,7 @@
 
   function desenhar() {
     marcarNovidades();
+    lerFavoritas();
     desenharGrade();
     desenharCategorias();
 
@@ -1014,7 +1115,9 @@
       filtros.hidden = false;
       filtros.querySelectorAll(".filtro").forEach(function (b) {
         var c = b.dataset.categoria;
-        b.hidden = c !== "todos" && !existentes[c];
+        if (c === "promo") b.hidden = !pecas.some(emPromocao);
+        else if (c === "favoritas") b.hidden = favoritas.length === 0;
+        else b.hidden = c !== "todos" && !existentes[c];
       });
     }
     // busca e ordenação só ajudam quando há bastante peça
@@ -1066,7 +1169,7 @@
     banco = sb;
 
     sb.from("produtos")
-      .select("id,nome,categoria,preco,foto_url,fotos_extras,descricao,estoque,destaque,ordem,criado_em")
+      .select("id,nome,categoria,preco,preco_antigo,foto_url,fotos_extras,descricao,estoque,destaque,ordem,criado_em")
       .eq("publicado", true)
       .order("ordem", { ascending: true })
       .order("criado_em", { ascending: false })
@@ -1098,12 +1201,73 @@
 
   // O frete é um extra: se ele falhar, o catálogo e a sacola continuam
   // funcionando e o pedido segue pelo WhatsApp sem o valor do frete.
+  /* ------------------------------------------------- textos da loja */
+
+  // Benefícios, dúvidas, política de troca e dados da empresa vêm do
+  // painel. O que a loja não preencheu simplesmente não aparece.
+  function mostrarTextosDaLoja(config, temRetirada) {
+    config = config || {};
+
+    var itens = [];
+    if (config.frete_ativo) itens.push(["Envio para todo o Brasil", "Frete calculado na sacola, pelo seu CEP"]);
+    if (temRetirada) itens.push(["Retirada grátis", "Na loja, no Tivoli Shopping"]);
+    if (config.garantia_curta) itens.push(["Garantia", config.garantia_curta]);
+    if (config.pagamento_curto) itens.push(["Pagamento", config.pagamento_curto]);
+    var faixa = el("beneficios"), lista = el("beneficiosLista");
+    if (faixa && lista) {
+      lista.textContent = "";
+      itens.forEach(function (par) {
+        var li = elemento("li");
+        li.appendChild(elemento("b", null, par[0]));
+        li.appendChild(elemento("span", null, par[1]));
+        lista.appendChild(li);
+      });
+      faixa.hidden = itens.length < 2;
+    }
+
+    var faq = Array.isArray(config.faq) ? config.faq.filter(function (q) { return q && q.p && q.r; }) : [];
+    var caixa = el("duvidasLista");
+    if (caixa) {
+      caixa.textContent = "";
+      faq.forEach(function (q) {
+        var d = elemento("details", "duvida");
+        d.appendChild(elemento("summary", null, q.p));
+        d.appendChild(elemento("p", null, q.r));
+        caixa.appendChild(d);
+      });
+      el("duvidas").hidden = faq.length === 0;
+    }
+
+    if (el("trocas")) {
+      el("trocasTexto").textContent = config.politica_troca || "";
+      el("trocas").hidden = !config.politica_troca;
+    }
+    // sem conteúdo, o link correspondente some do rodapé
+    document.querySelectorAll('a[href="#duvidas"]').forEach(function (a) { a.hidden = faq.length === 0; });
+    document.querySelectorAll('a[href="#trocas"]').forEach(function (a) { a.hidden = !config.politica_troca; });
+
+    var empresa = [config.razao_social, config.cnpj ? "CNPJ " + config.cnpj : ""].filter(Boolean).join(" · ");
+    if (el("rodapeEmpresa")) {
+      el("rodapeEmpresa").textContent = empresa;
+      el("rodapeEmpresa").hidden = !empresa;
+    }
+    if (el("privacidadeQuem")) {
+      el("privacidadeQuem").textContent = "Quem cuida dos seus dados é a loja Liu e Lui Semijoias" +
+        (empresa ? " (" + empresa + ")" : "") + ", no Tivoli Shopping, em Santa Bárbara d'Oeste/SP.";
+    }
+    if (config.pagamento_curto && el("rodapePagamento")) {
+      el("rodapePagamento").textContent = "Pagamento: " + config.pagamento_curto + ".";
+    }
+  }
+
   function carregarFrete(sb) {
     Promise.all([
-      sb.from("config_loja").select("frete_ativo,frete_gratis_acima,frete_modo").limit(1),
+      sb.from("config_loja").select("frete_ativo,frete_gratis_acima,frete_modo,razao_social,cnpj,garantia_curta,pagamento_curto,politica_troca,faq").limit(1),
       sb.from("frete_regras").select("rotulo,escopo,cidades,uf,valor,prazo,ordem").eq("ativo", true).order("ordem")
     ]).then(function (rs) {
       if (rs[0].error || rs[1].error) return;
+      mostrarTextosDaLoja((rs[0].data || [])[0],
+        (rs[1].data || []).some(function (r) { return r.escopo === "retirada"; }));
       ativarFrete((rs[0].data || [])[0], rs[1].data);
     }).catch(function () { /* fica sem frete */ });
   }
@@ -1113,6 +1277,7 @@
     iniciarFrete();
     iniciarSacola();
     iniciarPeca();
+    mostrarTextosDaLoja(null, false);   // estado inicial; os textos chegam com o banco
     carregar();
   }
 

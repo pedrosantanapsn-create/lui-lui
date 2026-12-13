@@ -205,6 +205,8 @@ if (window.top !== window.self) {
 
       if (!it.publicado) info.appendChild(selo("Escondida", "escondido"));
       if (it.destaque)   info.appendChild(selo("Mais vendidos", "destaque"));
+      if (!(Number(it.preco) > 0)) info.appendChild(selo("Sem preço", "semvalor"));
+      else if (Number(it.preco_antigo) > Number(it.preco)) info.appendChild(selo("Promoção", "promo"));
       if (it.estoque === 0) info.appendChild(selo("Esgotada", "esgotada"));
       else if (it.estoque === 1) info.appendChild(selo("Última unidade", "ultima"));
 
@@ -316,7 +318,9 @@ if (window.top !== window.self) {
       ? " peça no site está esgotada. Ela aparece com o aviso “Esgotada”; se não vai repor, esconda."
       : " peças no site estão esgotadas. Elas aparecem com o aviso “Esgotada”; as que não vai repor, esconda."), false]);
     var gratis = noSite.filter(function (i) { return Number(i.preco) === 0; }).length;
-    if (gratis) avisos.push([gratis + (gratis === 1 ? " peça no site está com preço zero." : " peças no site estão com preço zero."), false]);
+    if (gratis) avisos.push([gratis + (gratis === 1
+      ? " peça no site está sem preço. Ela aparece como “Consulte o valor” e não entra na sacola."
+      : " peças no site estão sem preço. Elas aparecem como “Consulte o valor” e não entram na sacola."), false]);
 
     avisos.push([config.frete_ativo
       ? (config.frete_modo === "superfrete" ? "O frete do site é calculado pela SuperFrete." : "O cálculo de frete está ligado no site.")
@@ -351,6 +355,7 @@ if (window.top !== window.self) {
     el("nome").value      = item ? item.nome : "";
     el("categoria").value = item ? item.categoria : "brincos";
     el("preco").value     = item ? item.preco : "";
+    el("precoAntigo").value = item && item.preco_antigo ? item.preco_antigo : "";
     el("ordem").value     = item ? item.ordem : 0;
     el("pesoG").value     = item && item.peso_g ? item.peso_g : "";
     el("estoque").value   = item && item.estoque !== null && item.estoque !== undefined ? item.estoque : "";
@@ -463,6 +468,11 @@ if (window.top !== window.self) {
 
     if (!nome)          return mostrar(el("avisoForm"), "Falta o nome da peça.");
     if (!(preco >= 0))  return mostrar(el("avisoForm"), "Falta o preço.");
+    var antigoTxt = el("precoAntigo").value.trim();
+    var precoAntigo = antigoTxt === "" ? null : parseFloat(antigoTxt.replace(",", "."));
+    if (precoAntigo !== null && !(precoAntigo > preco)) {
+      return mostrar(el("avisoForm"), "O preço antigo precisa ser maior que o preço atual. Deixe em branco se não for promoção.");
+    }
     var estoqueTxt = el("estoque").value.trim();
     var estoque = estoqueTxt === "" ? null : parseInt(estoqueTxt, 10);
     if (estoque !== null && !(estoque >= 0)) return mostrar(el("avisoForm"), "A quantidade disponível precisa ser 0 ou mais. Deixe em branco para não controlar.");
@@ -487,6 +497,7 @@ if (window.top !== window.self) {
       .then(function (lista) { extrasFinais = lista; return enviarFoto(); })
       .then(function (url) {
         var dados = {
+          preco_antigo: precoAntigo,
           descricao: descricao || null,
           estoque: estoque,
           peso_g: parseInt(el("pesoG").value, 10) > 0 ? parseInt(el("pesoG").value, 10) : null,
@@ -595,6 +606,7 @@ if (window.top !== window.self) {
       config = (rs[0].data || [])[0] || {};
       el("freteAtivo").checked = !!config.frete_ativo;
       preencherEmbalagem();
+      preencherLoja();
       var marcados = String(config.sf_servicos || "1,2,17").split(",");
       document.querySelectorAll(".sf-servico").forEach(function (c) { c.checked = marcados.indexOf(c.value) !== -1; });
       el("freteAcrescimo").value = Number(config.frete_acrescimo) > 0 ? config.frete_acrescimo : "";
@@ -777,6 +789,99 @@ if (window.top !== window.self) {
         mostrar(el("avisoEmbalagem"), "Embalagem salva.", "ok");
       })
       .catch(function (e) { mostrar(el("avisoEmbalagem"), traduzErro(e)); })
+      .finally(function () { btn.disabled = false; });
+  });
+
+  // ======================================================== informações da loja
+
+  function linhaDuvida(q) {
+    var d = document.createElement("div");
+    d.className = "faq-item";
+    var p = document.createElement("input");
+    p.className = "campo faq-p"; p.type = "text"; p.maxLength = 140;
+    p.placeholder = "Pergunta. Ex.: A peça escurece?";
+    p.value = q && q.p ? q.p : "";
+    var r = document.createElement("textarea");
+    r.className = "campo faq-r"; r.rows = 3; r.maxLength = 700;
+    r.placeholder = "Resposta";
+    r.value = q && q.r ? q.r : "";
+    d.appendChild(p); d.appendChild(r);
+    d.appendChild(botao("Tirar esta pergunta", "vazio", function () {
+      d.remove();
+      el("btnNovaDuvida").disabled = false;
+    }));
+    return d;
+  }
+
+  function preencherLoja() {
+    el("ljRazao").value     = valorOuVazio(config.razao_social);
+    el("ljCnpj").value      = valorOuVazio(config.cnpj);
+    el("ljGarantia").value  = valorOuVazio(config.garantia_curta);
+    el("ljPagamento").value = valorOuVazio(config.pagamento_curto);
+    el("ljTroca").value     = valorOuVazio(config.politica_troca);
+    var caixa = el("ljFaq");
+    caixa.textContent = "";
+    (Array.isArray(config.faq) ? config.faq : []).forEach(function (q) { caixa.appendChild(linhaDuvida(q)); });
+  }
+
+  el("btnNovaDuvida").addEventListener("click", function () {
+    var caixa = el("ljFaq");
+    if (caixa.children.length >= 20) return;
+    var nova = linhaDuvida(null);
+    caixa.appendChild(nova);
+    nova.querySelector(".faq-p").focus();
+    this.disabled = caixa.children.length >= 20;
+  });
+
+  el("ljCnpj").addEventListener("input", function () {
+    var n = this.value.replace(/\D/g, "").slice(0, 14);
+    this.value = n.replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+                  .replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
+  });
+
+  // confere os dois dígitos verificadores do CNPJ
+  function cnpjValido(texto) {
+    var c = texto.replace(/\D/g, "");
+    if (c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
+    function digito(base) {
+      var peso = base.length - 7, soma = 0;
+      for (var i = 0; i < base.length; i++) {
+        soma += Number(base[i]) * peso--;
+        if (peso < 2) peso = 9;
+      }
+      var r = soma % 11;
+      return r < 2 ? 0 : 11 - r;
+    }
+    return digito(c.slice(0, 12)) === Number(c[12]) && digito(c.slice(0, 13)) === Number(c[13]);
+  }
+
+  el("btnSalvarLoja").addEventListener("click", function () {
+    var btn = this;
+    var cnpj = el("ljCnpj").value.trim();
+    if (cnpj && !cnpjValido(cnpj)) return mostrar(el("avisoLoja"), "Confira o CNPJ: os números não fecham.");
+    var faq = [];
+    el("ljFaq").querySelectorAll(".faq-item").forEach(function (d) {
+      var p = d.querySelector(".faq-p").value.trim(), r = d.querySelector(".faq-r").value.trim();
+      if (p && r) faq.push({ p: p, r: r });
+    });
+    var dados = {
+      razao_social: el("ljRazao").value.trim() || null,
+      cnpj: cnpj || null,
+      garantia_curta: el("ljGarantia").value.trim() || null,
+      pagamento_curto: el("ljPagamento").value.trim() || null,
+      politica_troca: el("ljTroca").value.trim() || null,
+      faq: faq
+    };
+    btn.disabled = true;
+    mostrar(el("avisoLoja"), "Salvando…", "ok");
+    sb.from("config_loja").update(dados).eq("id", true)
+      .then(function (r) {
+        if (r.error) throw r.error;
+        config = Object.assign({}, config, dados);
+        preencherLoja();
+        mostrar(el("avisoLoja"), "Informações salvas. Já aparecem no site.", "ok");
+      })
+      .catch(function (e) { mostrar(el("avisoLoja"), traduzErro(e)); })
       .finally(function () { btn.disabled = false; });
   });
 

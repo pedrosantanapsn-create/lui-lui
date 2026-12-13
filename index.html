@@ -132,6 +132,11 @@
       </div>
     </div>
 
+    <!-- ============================================ BENEFÍCIOS -->
+    <section class="beneficios wrap" data-aba="inicio" id="beneficios" aria-label="Como funciona comprar com a gente" hidden>
+      <ul class="beneficios-lista" id="beneficiosLista"></ul>
+    </section>
+
     <!-- ============================================ CATEGORIAS -->
     <section class="section categorias wrap" data-aba="inicio" id="categorias" aria-labelledby="categorias-h" hidden>
       <div class="section-head">
@@ -166,6 +171,8 @@
         <button type="button" class="filtro" data-categoria="colares">Colares</button>
         <button type="button" class="filtro" data-categoria="aneis">Anéis</button>
         <button type="button" class="filtro" data-categoria="pulseiras">Pulseiras</button>
+        <button type="button" class="filtro filtro-especial" data-categoria="promo" hidden>Promoções</button>
+        <button type="button" class="filtro filtro-especial" data-categoria="favoritas" hidden>♥ Favoritas</button>
       </div>
 
       <div class="product-grid" id="gradeProdutos" aria-live="polite">
@@ -196,6 +203,8 @@
 
           <div class="peca-acoes">
             <button type="button" class="adicionar peca-adicionar" id="pecaAdicionar">Adicionar</button>
+            <a class="adicionar peca-adicionar" id="pecaConsultar" target="_blank" rel="noopener" hidden>Consultar o valor no WhatsApp</a>
+            <button type="button" class="favorito favorito-texto" id="pecaFavorito" aria-pressed="false">♡ Guardar nas favoritas</button>
             <a class="peca-duvida" id="pecaDuvida" target="_blank" rel="noopener">Tirar dúvida no WhatsApp</a>
           </div>
 
@@ -352,6 +361,38 @@
       </div>
     </section>
 
+  <!-- ============================================ AJUDA -->
+  <section class="section ajuda wrap" data-aba="ajuda" id="ajuda">
+    <a class="peca-voltar" href="#catalogo">← Voltar ao catálogo</a>
+
+    <div class="ajuda-bloco" id="duvidas" hidden>
+      <h1>Dúvidas <em>frequentes</em></h1>
+      <div id="duvidasLista"></div>
+    </div>
+
+    <div class="ajuda-bloco" id="trocas" hidden>
+      <h2>Trocas e <em>garantia</em></h2>
+      <p class="ajuda-texto" id="trocasTexto"></p>
+      <p class="ajuda-texto ajuda-lei">Em compras feitas pelo site ou pelo WhatsApp, você pode desistir em até 7 dias depois de receber a peça, com devolução do valor pago, conforme o art. 49 do Código de Defesa do Consumidor.</p>
+    </div>
+
+    <div class="ajuda-bloco" id="privacidade">
+      <h2>Privacidade <em>dos seus dados</em></h2>
+      <p class="ajuda-texto" id="privacidadeQuem"></p>
+      <h3>Quais dados pedimos</h3>
+      <p class="ajuda-texto">Só pedimos dados quando você envia um pedido pela sacola: nome, WhatsApp e, se houver entrega, endereço e CPF de quem vai receber. Navegar pelo catálogo não exige cadastro.</p>
+      <h3>Para que usamos</h3>
+      <p class="ajuda-texto">Para confirmar o pedido com você, combinar o pagamento e fazer a entrega. Não usamos para propaganda nem vendemos ou repassamos a terceiros.</p>
+      <h3>Com quem compartilhamos</h3>
+      <p class="ajuda-texto">Com a transportadora, apenas quando há envio: nome, endereço, telefone e CPF são necessários para emitir a etiqueta. O CEP digitado é consultado em um serviço público de endereços para preencher a cidade e a rua.</p>
+      <h3>O que fica no seu aparelho</h3>
+      <p class="ajuda-texto">A sacola, o CEP e as peças favoritas ficam guardados só no seu navegador, para você não perder a escolha ao voltar. O site não usa cookies de propaganda nem de rastreamento.</p>
+      <h3>Por quanto tempo guardamos</h3>
+      <p class="ajuda-texto">Os dados do pedido ficam no sistema da loja, com acesso restrito à equipe, pelo tempo necessário para atender o pedido e cumprir obrigações legais.</p>
+      <h3>Seus direitos</h3>
+      <p class="ajuda-texto">Você pode pedir para ver, corrigir ou apagar os seus dados a qualquer momento, pelo WhatsApp da loja, conforme a Lei nº 13.709/2018 (LGPD).</p>
+    </div>
+  </section>
   </main>
 
   <!-- ============================================ RODAPÉ -->
@@ -372,7 +413,7 @@
             <a href="tel:+551934586102">Telefone (19) 3458-6102</a><br>
             <a href="https://instagram.com/liuelui" target="_blank" rel="noopener">Instagram @liuelui</a>
           </p>
-          <p>Pedidos pelo site, com pagamento combinado pelo WhatsApp.</p>
+          <p id="rodapePagamento">Pedidos pelo site, com pagamento combinado pelo WhatsApp.</p>
         </div>
         <div>
           <h3>No site</h3>
@@ -381,9 +422,13 @@
             <a href="#catalogo">Catálogo</a>
             <a href="#sobre">Sobre</a>
             <a href="#contato">Contato</a>
+            <a href="#duvidas">Dúvidas frequentes</a>
+            <a href="#trocas">Trocas e garantia</a>
+            <a href="#privacidade">Privacidade</a>
           </nav>
         </div>
       </div>
+      <p class="rodape-empresa" id="rodapeEmpresa" hidden></p>
     </div>
   </footer>
 

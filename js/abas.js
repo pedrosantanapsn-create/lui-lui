@@ -15,6 +15,7 @@
     "catalogo": "catalogo",
     "sobre": "sobre",
     "contato": "contato",
+    "ajuda": "ajuda", "duvidas": "ajuda", "trocas": "ajuda", "privacidade": "ajuda",
     "mais-vendidos": "inicio",
     "diferenciais": "sobre"
   };
@@ -23,7 +24,8 @@
     inicio:   "Liu e Lui | Semijoias",
     catalogo: "Catálogo | Liu e Lui Semijoias",
     sobre:    "Sobre a loja | Liu e Lui Semijoias",
-    contato:  "Contato | Liu e Lui Semijoias"
+    contato:  "Contato | Liu e Lui Semijoias",
+    ajuda:    "Ajuda | Liu e Lui Semijoias"
   };
 
   var atual = null;

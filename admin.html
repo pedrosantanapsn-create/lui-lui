@@ -156,6 +156,10 @@
   .selo.st-enviado{background:#DCEBFA; color:#134A7C}
   .selo.st-entregue{background:#F0ECEE; color:var(--cinza)}
   .selo.st-cancelado{background:#3a2a31; color:#fff}
+  .faq-item{border:1px solid var(--linha); border-radius:8px; padding:.7rem .8rem; margin-bottom:.7rem; background:#fff}
+  .faq-item .campo{margin-bottom:.45rem}
+  .selo.promo{background:#FBE3E3; color:#8E1B1B}
+  .selo.semvalor{background:#FDE9D2; color:#8A4B00}
   .selo.ultima{background:#FDE9D2; color:#8A4B00}
   .selo.esgotada{background:#3a2a31; color:#fff}
   .vazio-lista{text-align:center; color:var(--cinza); padding:2.5rem 1rem; line-height:1.6}
@@ -240,6 +244,7 @@
     <button class="aba" role="tab" data-aba="pecas"   aria-selected="false">Peças</button>
     <button class="aba" role="tab" data-aba="pedidos" aria-selected="false">Pedidos<span class="conta-novos" id="nNovosAba" hidden></span></button>
     <button class="aba" role="tab" data-aba="frete"   aria-selected="false">Frete</button>
+    <button class="aba" role="tab" data-aba="loja"    aria-selected="false">Loja</button>
     <button class="aba" role="tab" data-aba="conta"   aria-selected="false">Conta</button>
   </nav>
 </header>
@@ -401,6 +406,42 @@
   </section>
 
   <!-- ---------- CONTA ---------- -->
+  <!-- ---------- LOJA ---------- -->
+  <section data-painel="loja" hidden>
+    <div class="secao-titulo"><h2>Informações da loja</h2></div>
+    <p class="explica">Textos que aparecem no site. O que ficar em branco simplesmente não aparece.</p>
+
+    <div class="cartao bloco">
+      <h3 style="margin-top:0">Empresa</h3>
+      <p class="explica" style="margin-top:0">Aparece no rodapé e na página de privacidade. Quem vende pela internet precisa mostrar esses dados.</p>
+      <div class="grupo"><label for="ljRazao">Razão social ou nome da empresa</label><input class="campo" type="text" id="ljRazao" maxlength="120"></div>
+      <div class="grupo"><label for="ljCnpj">CNPJ</label><input class="campo" type="text" id="ljCnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00"></div>
+    </div>
+
+    <div class="cartao bloco">
+      <h3 style="margin-top:0">Faixa de benefícios da página inicial</h3>
+      <p class="explica" style="margin-top:0">Frases curtas. “Envio para todo o Brasil” e “Retirada grátis” entram sozinhas quando o frete está ligado.</p>
+      <div class="grupo"><label for="ljGarantia">Garantia</label><input class="campo" type="text" id="ljGarantia" maxlength="60" placeholder="Ex.: 6 meses no banho das peças"></div>
+      <div class="grupo"><label for="ljPagamento">Pagamento</label><input class="campo" type="text" id="ljPagamento" maxlength="60" placeholder="Ex.: Pix ou cartão em até 3x"></div>
+    </div>
+
+    <div class="cartao bloco">
+      <h3 style="margin-top:0">Trocas e garantia</h3>
+      <p class="explica" style="margin-top:0">Como funciona a troca, o prazo e o que a garantia cobre. O site acrescenta sozinho o direito de desistir em 7 dias, que vale por lei.</p>
+      <div class="grupo"><label for="ljTroca">Texto da política</label><textarea class="campo" id="ljTroca" rows="6" maxlength="3000"></textarea></div>
+    </div>
+
+    <div class="cartao bloco">
+      <h3 style="margin-top:0">Dúvidas frequentes</h3>
+      <p class="explica" style="margin-top:0">Perguntas que as clientes sempre fazem. Até 20.</p>
+      <div id="ljFaq"></div>
+      <button class="btn vazio" id="btnNovaDuvida" type="button">+ Nova pergunta</button>
+    </div>
+
+    <button class="btn largo" id="btnSalvarLoja" type="button">Salvar informações da loja</button>
+    <div class="aviso" id="avisoLoja" role="status"></div>
+  </section>
+
   <section data-painel="conta" hidden>
     <div class="secao-titulo"><h2>Conta</h2></div>
 
@@ -466,6 +507,13 @@
           <label for="preco">Preço (R$)</label>
           <input class="campo" type="number" id="preco" min="0" step="0.01" required inputmode="decimal" placeholder="89,90">
         </div>
+      </div>
+      <p class="dica" style="margin-top:-.3rem">Com preço 0, a peça aparece no site como “Consulte o valor” e não entra na sacola.</p>
+
+      <div class="grupo">
+        <label for="precoAntigo">Preço antigo, se estiver em promoção <span class="opcional">(opcional)</span></label>
+        <input class="campo" type="number" id="precoAntigo" min="0" step="0.01" inputmode="decimal" placeholder="Ex.: 129,90">
+        <p class="dica">Aparece riscado ao lado do preço, com o selo “Promoção”. Precisa ser maior que o preço atual.</p>
       </div>
 
       <div class="grupo">
