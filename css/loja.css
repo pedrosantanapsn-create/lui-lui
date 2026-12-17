@@ -13,14 +13,14 @@
 
   --ink:         #1D171A;  /* títulos */
   --char:        #3C3438;  /* texto corrido */
-  --stone:       #7A6B70;  /* textos de apoio */
+  --stone:       #6B5D62;  /* textos de apoio */
 
   --pearl:       #FFFFFF;  /* fundo da página */
   --mist:        #F6DFE6;  /* fundo de bloco e moldura de foto */
   --hair:        #EADDE2;  /* linhas finas */
 
   --gold:        #B8921F;  /* dourado da marca */
-  --gold-deep:   #8F7116;  /* dourado escuro, texto pequeno */
+  --gold-deep:   #755C10;  /* dourado escuro, texto pequeno: 5,6:1 sobre o rosa do site */
   --gold-lite:   #D4AD3A;  /* dourado claro, no escuro */
   --gold-glow:   #E7C35A;  /* dourado pálido, fios no escuro */
 
@@ -87,7 +87,7 @@
 .btn-whats-topo {
   display: inline-flex; align-items: center; gap: .45rem;
   padding: .5rem 1rem; border-radius: 999px;
-  background: var(--gold); color: #fff; text-decoration: none;
+  background: var(--gold-botao); color: #fff; text-decoration: none;
   font-family: var(--sans); font-size: .82rem; font-weight: 500;
   letter-spacing: .02em; white-space: nowrap;
 }
@@ -107,7 +107,7 @@
   transition: background .2s, color .2s;
 }
 .filtro:hover { background: var(--mist); }
-.filtro.ativo { background: var(--gold); border-color: var(--gold); color: #fff; }
+.filtro.ativo { background: var(--gold-botao); border-color: var(--gold-botao); color: #fff; }
 .filtro:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 .sem-resultado {
@@ -121,7 +121,7 @@
 .pedir {
   display: inline-flex; align-items: center; gap: .35rem;
   padding: .42rem 1.05rem; border-radius: 999px;
-  background: var(--gold); color: #fff; text-decoration: none;
+  background: var(--gold-botao); color: #fff; text-decoration: none;
   font-family: var(--sans); font-size: .8rem; font-weight: 500;
   letter-spacing: .02em; white-space: nowrap;
 }
@@ -378,7 +378,7 @@
 .adicionar {
   display: inline-flex; align-items: center; gap: .35rem;
   padding: .42rem 1.05rem; border-radius: 999px; border: 1px solid var(--gold);
-  background: var(--gold); color: #fff; cursor: pointer;
+  background: var(--gold-botao); color: #fff; cursor: pointer;
   font-family: var(--sans); font-size: .8rem; font-weight: 500;
   letter-spacing: .02em; white-space: nowrap;
 }
@@ -398,7 +398,7 @@
 .sacola-barra[hidden] { display: none; }
 .sacola-barra button {
   border: 0; border-radius: 999px; padding: .6rem 1.3rem; cursor: pointer;
-  background: var(--gold); color: #fff; font: 600 .9rem/1 var(--sans);
+  background: var(--gold-botao); color: #fff; font: 600 .9rem/1 var(--sans);
 }
 .sacola-barra button:hover { background: var(--gold-lite); }
 /* com a barra no ar, o WhatsApp flutuante sobe para não ficar por baixo */
@@ -550,7 +550,7 @@ main { min-height: 72vh; }
    "Última unidade" e "Esgotada" aparecem sobre a foto do card e na
    página da peça. Peça esgotada continua visível, mas não entra na sacola.
    ===================================================================== */
-.pcard .tag-estoque { background: var(--gold); color: #fff; }
+.pcard .tag-estoque { background: var(--gold-botao); color: #fff; }
 .pcard .tag-estoque.esgotada { background: var(--ink); color: #fff; }
 .pcard-esgotada .frame img { opacity: .55; }
 .adicionar:disabled, .adicionar:disabled:hover {
@@ -558,7 +558,7 @@ main { min-height: 72vh; }
 }
 .peca-estoque {
   display: inline-block; margin: -.5rem 0 1.3rem; padding: .4rem .8rem; border-radius: 3px;
-  background: var(--gold); color: #fff;
+  background: var(--gold-botao); color: #fff;
   font: 600 .68rem/1 var(--sans); text-transform: uppercase; letter-spacing: .14em;
 }
 .peca-estoque[hidden] { display: none; }
@@ -614,7 +614,7 @@ button.sacola-enviar:disabled { opacity: .7; cursor: default; }
   font: 500 .92rem/1.2 var(--sans);
 }
 .avaliar-link span { color: var(--gold); font-size: 1.05rem; }
-.avaliar-link:hover { background: var(--gold); color: #fff; }
+.avaliar-link:hover { background: var(--gold-botao); color: #fff; }
 .avaliar-link:hover span { color: #fff; }
 
 .sacola-dica { margin: .3rem 0 0; font: 400 .8rem/1.4 var(--sans); color: var(--stone); }
@@ -732,3 +732,23 @@ a.peca-adicionar[hidden], button.peca-adicionar[hidden] { display: none; }
 .duvida summary { cursor: pointer; padding: 1rem 0; font: 500 1.05rem/1.4 var(--sans); color: var(--ink); }
 .duvida p { margin: 0 0 1.1rem; font: 400 .98rem/1.7 var(--sans); color: var(--char); white-space: pre-line; }
 .rodape-empresa { margin: .6rem 0 0; text-align: center; font: 400 .8rem/1.5 var(--sans); color: rgba(255,255,255,.6); }
+
+/* =====================================================================
+   ACESSIBILIDADE (auditoria de 17/12/2026)
+   - texto branco só sobre o dourado escuro (contraste 4,6:1 ou mais);
+   - nenhuma letra abaixo de 12 px;
+   - links do menu e do rodapé com área de toque maior.
+   ===================================================================== */
+:root { --gold-botao: #7F6412; }
+.pcard .meta .cat, .peca-cat { font-size: .75rem; color: #6B5D62; }
+.eyebrow, .sacola-dados label, .beneficios-lista b, .rodape-colunas h3,
+.ajuda-bloco h3, .peca-estoque, .pcard .tag, .categoria-legenda small { font-size: .75rem; }
+.craft-copy .stamp small { font-size: .75rem; }
+.rodape-colunas a { display: inline-block; padding: .5rem 0; }
+.rodape-colunas .rodape-nav { gap: 0; }
+.rodape-colunas p { line-height: 1.5; }
+.main-nav a { padding-block: .7rem; }
+.peca-voltar, .peca-duvida, .peca-compartilhar, .favorito-texto, .frete-troca { padding-block: .6rem; display: inline-block; }
+.contato-lista .rot, .ticker-track span, .hero-scroll { font-size: .75rem; }
+.avaliar-link span { color: var(--gold-deep); }
+.isca { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }

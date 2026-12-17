@@ -15,7 +15,7 @@
     "catalogo": "catalogo",
     "sobre": "sobre",
     "contato": "contato",
-    "ajuda": "ajuda", "duvidas": "ajuda", "trocas": "ajuda", "privacidade": "ajuda",
+    "ajuda": "ajuda", "duvidas": "ajuda", "trocas": "ajuda", "termos": "ajuda", "privacidade": "ajuda",
     "mais-vendidos": "inicio",
     "diferenciais": "sobre"
   };

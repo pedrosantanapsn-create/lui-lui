@@ -23,9 +23,37 @@
   <meta name="twitter:card" content="summary_large_image">
   <!-- Política de segurança: de onde o site pode carregar scripts, estilos,
        imagens e com quem pode conversar (banco da loja e consulta de CEP). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://usgguljynvqorgzmaokh.supabase.co; connect-src 'self' https://usgguljynvqorgzmaokh.supabase.co wss://usgguljynvqorgzmaokh.supabase.co https://viacep.com.br; frame-src https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://usgguljynvqorgzmaokh.supabase.co; connect-src 'self' https://usgguljynvqorgzmaokh.supabase.co wss://usgguljynvqorgzmaokh.supabase.co https://viacep.com.br; frame-src https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="icon" href="img/favicon.png">
+  <link rel="icon" href="img/favicon-64.png">
+  <link rel="apple-touch-icon" href="img/icone-180.png">
+
+  <!-- Dados da loja em formato que o Google entende (endereço, horário, telefone). -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "JewelryStore",
+    "name": "Liu e Lui Semijoias",
+    "description": "Semijoias femininas: brincos, colares, anéis e pulseiras. Loja no Tivoli Shopping.",
+    "url": "https://pedrosantanapsn-create.github.io/lui-lui/",
+    "image": "https://pedrosantanapsn-create.github.io/lui-lui/img/compartilhar.jpg",
+    "telephone": "+55-19-3458-6102",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Av. Santa Bárbara, 777 - Tivoli Shopping, Vila Mollon IV",
+      "addressLocality": "Santa Bárbara d'Oeste",
+      "addressRegion": "SP",
+      "postalCode": "13456-080",
+      "addressCountry": "BR"
+    },
+    "geo": { "@type": "GeoCoordinates", "latitude": -22.7489693, "longitude": -47.3676845 },
+    "openingHoursSpecification": [
+      { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"], "opens": "10:00", "closes": "22:00" },
+      { "@type": "OpeningHoursSpecification", "dayOfWeek": "Sunday", "opens": "14:00", "closes": "20:00" }
+    ],
+    "sameAs": ["https://www.instagram.com/liuelui/"]
+  }
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -150,7 +178,7 @@
       <div class="collection-top">
         <div class="section-head reveal">
           <span class="eyebrow"><span class="index-no">01</span>&nbsp; Catálogo</span>
-          <h2 id="catalogo-h">Escolha a sua <em>peça</em></h2>
+          <h2 id="catalogo-h" role="heading" aria-level="1">Escolha a sua <em>peça</em></h2>
           <p>Monte a sua sacola e envie o pedido pelo WhatsApp. A mensagem já vai com as peças e o total.</p>
         </div>
       </div>
@@ -231,7 +259,7 @@
         <div class="craft-copy reveal">
           <div class="stamp"><span><b>30</b><small>anos de loja</small></span></div>
           <span class="eyebrow on-dark"><span class="index-no" style="color:var(--gold-lite)">02</span>&nbsp; Sobre a loja</span>
-          <h2 id="sobre-h">Três décadas<br>cuidando do seu <em>brilho.</em></h2>
+          <h2 id="sobre-h" role="heading" aria-level="1">Três décadas<br>cuidando do seu <em>brilho.</em></h2>
           <p>A Liu e Lui está há cerca de 30 anos no mercado de acessórios femininos. Localizada no Tivoli Shopping, a loja oferece semijoias para todos os públicos: mulheres, homens, crianças, jovens e adultos.</p>
           <p>Nosso diferencial está na qualidade das peças e no atendimento próximo, que é a base de cada venda e da confiança construída com nossos clientes ao longo de três décadas.</p>
           <div class="craft-stats">
@@ -325,7 +353,7 @@
       <div class="contato-grid">
         <div class="reveal">
           <span class="eyebrow"><span class="index-no">05</span>&nbsp; Contato</span>
-          <h2 id="contato-h">Venha nos <em>visitar</em></h2>
+          <h2 id="contato-h" role="heading" aria-level="1">Venha nos <em>visitar</em></h2>
           <p>Estamos no Tivoli Shopping. Se preferir, fale com a gente pelo WhatsApp e a gente te atende por lá.</p>
           <a class="btn-v gold" href="https://wa.me/5519993864890" target="_blank" rel="noopener">
             Falar no WhatsApp
@@ -376,6 +404,22 @@
       <p class="ajuda-texto ajuda-lei">Em compras feitas pelo site ou pelo WhatsApp, você pode desistir em até 7 dias depois de receber a peça, com devolução do valor pago, conforme o art. 49 do Código de Defesa do Consumidor.</p>
     </div>
 
+    <div class="ajuda-bloco" id="termos">
+      <h2>Termos <em>de uso</em></h2>
+      <h3>Como funciona o pedido</h3>
+      <p class="ajuda-texto">O site é um catálogo. Ao enviar a sacola, você faz um pedido, que ainda não é uma compra concluída. A loja confirma pelo WhatsApp a disponibilidade das peças, o valor final e a forma de pagamento. A compra só se conclui depois dessa confirmação e do pagamento.</p>
+      <h3>Preços e disponibilidade</h3>
+      <p class="ajuda-texto">Os preços são os exibidos no momento do pedido. Peças marcadas com “Consulte o valor” têm o preço informado pelo WhatsApp. A quantidade mostrada no site é a mesma da loja física e pode mudar entre o envio do pedido e a confirmação; nenhuma peça fica reservada antes da confirmação.</p>
+      <h3>Entrega</h3>
+      <p class="ajuda-texto">O frete e o prazo são calculados pela transportadora a partir do seu CEP e mostrados na sacola antes do envio do pedido. O prazo conta a partir da postagem. Também é possível retirar na loja, sem custo.</p>
+      <h3>Pagamento</h3>
+      <p class="ajuda-texto">Nenhum valor é cobrado pelo site. O pagamento é combinado diretamente com a loja.</p>
+      <h3>Desistência e troca</h3>
+      <p class="ajuda-texto">Em compras feitas à distância, você pode desistir em até 7 dias depois de receber a peça, com devolução do valor pago (art. 49 do Código de Defesa do Consumidor). As demais condições de troca e garantia estão na política da loja.</p>
+      <h3>Fotos</h3>
+      <p class="ajuda-texto">As fotos mostram as peças da forma mais fiel possível, mas cor e brilho podem variar conforme a tela.</p>
+    </div>
+
     <div class="ajuda-bloco" id="privacidade">
       <h2>Privacidade <em>dos seus dados</em></h2>
       <p class="ajuda-texto" id="privacidadeQuem"></p>
@@ -424,6 +468,7 @@
             <a href="#contato">Contato</a>
             <a href="#duvidas">Dúvidas frequentes</a>
             <a href="#trocas">Trocas e garantia</a>
+            <a href="#termos">Termos de uso</a>
             <a href="#privacidade">Privacidade</a>
           </nav>
         </div>
@@ -486,6 +531,13 @@
           <p class="sacola-dica">A transportadora exige o CPF na etiqueta de envio.</p>
         </div>
 
+        <!-- Campo-isca contra robôs: fica fora da tela e ninguém preenche.
+             Se vier preenchido, o pedido não é enviado. -->
+        <div class="isca" aria-hidden="true">
+          <label for="pedSite">Não preencha este campo</label>
+          <input type="text" id="pedSite" name="site" tabindex="-1" autocomplete="off">
+        </div>
+
         <label for="pedObs">Observação</label>
         <input type="text" id="pedObs" maxlength="300" placeholder="Opcional. Ex.: é para presente">
 
@@ -518,7 +570,7 @@
   <script src="js/vendor/bootstrap.bundle.min.js"></script>
   <script src="js/main.js"></script>
   <script src="js/abas.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="js/vendor/supabase.js"></script>
   <script src="js/loja.js"></script>
 </body>
 </html>

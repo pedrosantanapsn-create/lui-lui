@@ -8,9 +8,9 @@
 <!-- Política de segurança: o painel só carrega scripts deste site e da
      biblioteca do banco, e só conversa com o banco da loja. Assim, mesmo que
      algum texto malicioso chegue aos dados, ele não consegue rodar código. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://usgguljynvqorgzmaokh.supabase.co; connect-src 'self' https://usgguljynvqorgzmaokh.supabase.co wss://usgguljynvqorgzmaokh.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://usgguljynvqorgzmaokh.supabase.co; connect-src 'self' https://usgguljynvqorgzmaokh.supabase.co wss://usgguljynvqorgzmaokh.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<link rel="icon" href="img/favicon.png">
+<link rel="icon" href="img/favicon-64.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
@@ -560,7 +560,7 @@
   </form>
 </dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="js/vendor/supabase.js"></script>
 <script src="js/admin.js"></script>
 </body>
 </html>

@@ -917,6 +917,8 @@
   function enviarPedido() {
     var lido = lerDadosDaCliente();
     if (!lido || !sacola.length) return;
+    // campo-isca preenchido: é robô. Nada é enviado.
+    if (el("pedSite") && el("pedSite").value) return;
 
     var botao = el("sacolaEnviar");
     botao.disabled = true;
