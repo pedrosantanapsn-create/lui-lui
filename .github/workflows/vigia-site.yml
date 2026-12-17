@@ -1,0 +1,62 @@
+# Vigia do site da loja.
+#
+# De hora em hora confere três coisas, como um visitante faria:
+#   1. a página da loja abre e é mesmo a da Liu e Lui;
+#   2. o banco responde com o catálogo;
+#   3. a função de frete está de pé.
+#
+# Se qualquer uma falhar, o GitHub marca a execução como erro e manda
+# e-mail ao dono do repositório. O que fazer nesse caso está no arquivo
+# INCIDENTE.md, na raiz deste ramo.
+#
+# A chave abaixo é a chave pública do site (a mesma do js/loja.js).
+
+name: Vigia do site
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  SITE: https://pedrosantanapsn-create.github.io/lui-lui/
+  BANCO: https://usgguljynvqorgzmaokh.supabase.co
+  CHAVE: sb_publishable_iX1zDJp44BpBbcFseJxztQ_KX8HWhU5
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confere site, banco e frete
+        run: |
+          falhou=0
+          tentar() {   # tentar <nome> <comando curl...>: três tentativas
+            nome="$1"; shift
+            for vez in 1 2 3; do
+              if "$@"; then echo "ok: $nome"; return 0; fi
+              sleep 20
+            done
+            echo "::error::FALHOU: $nome"
+            falhou=1
+          }
+
+          pagina() {
+            curl -fsS --max-time 30 "$SITE" | grep -q "Liu e Lui"
+          }
+          catalogo() {
+            curl -fsS --max-time 30 -H "apikey: $CHAVE" \
+              "$BANCO/rest/v1/produtos?select=id&publicado=eq.true&limit=1" | grep -q '"id"'
+          }
+          frete() {
+            codigo=$(curl -sS --max-time 30 -o /dev/null -w "%{http_code}" -X OPTIONS \
+              "$BANCO/functions/v1/frete")
+            [ "$codigo" = "200" ]
+          }
+
+          tentar "página da loja" pagina
+          tentar "catálogo no banco" catalogo
+          tentar "função de frete" frete
+          exit $falhou

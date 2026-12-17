@@ -131,6 +131,24 @@ async function cotar(cep: string, itens: Item[]): Promise<{ opcoes: Opcao[]; err
   return opcoes.length ? { opcoes } : { opcoes, erro: "sem_opcao" };
 }
 
+// ------------------------------------------------------------ limite de uso
+
+// Cada visitante pode cotar e pedir um número razoável de vezes. O endereço
+// de rede não é guardado: vira um código curto, que só serve para contar.
+async function passouDoLimite(req: Request, acao: string, maximo: number, minutos: number) {
+  try {
+    const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "sem-endereco";
+    const bytes = new TextEncoder().encode(ip + "|" + (Deno.env.get("SUPABASE_URL") ?? ""));
+    const resumo = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const codigo = Array.from(resumo.slice(0, 10)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const { data, error } = await banco.rpc("contar_uso", { p_chave: `${acao}:${codigo}`, p_minutos: minutos });
+    if (error) return false; // se o contador falhar, o site continua funcionando
+    return Number(data) > maximo;
+  } catch (_e) {
+    return false;
+  }
+}
+
 // ------------------------------------------------------------ etiquetas
 
 async function chamarSF(metodo: string, caminho: string, corpo?: unknown) {
@@ -280,11 +298,15 @@ Deno.serve(async (req) => {
   if (dados.acao === "cotar") {
     const cep = String(dados.cep ?? "").replace(/\D/g, "");
     if (cep.length !== 8) return responder({ opcoes: [], erro: "cep" }, 400);
+    if (await passouDoLimite(req, "cotar", 40, 10)) return responder({ opcoes: [], erro: "muitas_consultas" }, 429);
     return responder(await cotar(cep, itens));
   }
 
   if (dados.acao === "pedido") {
     if (!itens.length) return responder({ erro: "ITENS" }, 400);
+    // campo-isca: gente não vê nem preenche; robô preenche tudo
+    if (String(dados.cliente?.site ?? "").trim() !== "") return responder({ erro: "MUITOS" }, 429);
+    if (await passouDoLimite(req, "pedido", 6, 60)) return responder({ erro: "MUITOS" }, 429);
     const entrega = dados.entrega ?? {};
     let frete: Record<string, unknown> | null = null;
 
